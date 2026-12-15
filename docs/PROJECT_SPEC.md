@@ -1,0 +1,176 @@
+# ShelfMerch Vendor Directory
+
+## Business objective
+
+ShelfMerch is a corporate gifting and merchandise company working with vendors globally. The objective is to centralize all vendor information, contact details, MOQ, catalogs, and price lists in one place, eliminating dependency on Excel sheets and individual employees.
+
+The application must be simple, secure, scalable, maintainable, and easy to use.
+
+## Project scope
+
+In scope:
+
+- Internal ShelfMerch employee access only.
+- Add, view, and edit vendors.
+- Search and filter vendors.
+- Upload, preview, and download vendor catalogs and documents.
+- Manage product categories.
+- Support international vendors.
+
+Out of scope:
+
+- Vendor login.
+- Public registration.
+- AI integration.
+- Excel data import.
+- Procurement, inventory, or payment management.
+- Microservices, Redis, or other infrastructure that the application does not need.
+
+## Technology stack
+
+Frontend:
+
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- shadcn/ui
+- React Router
+- Lucide icons
+
+Backend:
+
+- Node.js
+- Express.js
+- TypeScript
+- MongoDB with Mongoose
+- Zod validation
+- JWT authentication using secure HTTP-only cookies
+- AWS S3 for private document storage
+
+Use compatible, stable dependency versions. Never hardcode credentials.
+
+## Architecture
+
+Use a modular monolithic architecture with separate frontend and backend applications in a single repository.
+
+```text
+shelfmerch-vendor-directory/
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── hooks/
+│   │   ├── services/
+│   │   ├── types/
+│   │   └── lib/
+│   ├── .env.example
+│   └── package.json
+├── backend/
+│   ├── src/
+│   │   ├── config/
+│   │   ├── middleware/
+│   │   ├── modules/
+│   │   │   ├── auth/
+│   │   │   ├── vendors/
+│   │   │   ├── categories/
+│   │   │   ├── documents/
+│   │   │   └── users/
+│   │   ├── utils/
+│   │   ├── app.ts
+│   │   └── server.ts
+│   ├── .env.example
+│   └── package.json
+├── docs/
+│   └── PROJECT_SPEC.md
+├── .gitignore
+└── README.md
+```
+
+Do not modify any existing ShelfMerch application outside this repository. Do not deploy from the foundation phase.
+
+## Database collections
+
+- `vendors`
+- `users`
+- `categories`
+- `documents`
+
+## Vendor information
+
+Employee-entered fields:
+
+1. Vendor / Company Name
+2. Contact Person Name
+3. Mobile Number
+4. WhatsApp Number
+5. Email Address
+6. Country
+7. State / Province
+8. City
+9. Address
+10. Product Categories (multiple selections)
+11. MOQ (Minimum Order Quantity, stored as a string)
+12. Catalogs & Documents (multiple files)
+13. Vendor Status (Active / Inactive)
+
+System-generated fields:
+
+- Vendor ID
+- Created By
+- Updated By
+- Created At
+- Updated At
+
+Do not add website, product subcategory, or notes fields.
+
+## UI and UX
+
+- Premium minimalist SaaS interface.
+- Black and off-white color palette.
+- Primary: `#181818`
+- Background: `#F5F5F5`
+- Surface: `#FFFFFF`
+- Borders: `#E9E9E9`
+- Secondary text: `#737373`
+- Inter typography.
+- Rounded buttons and cards.
+- Minimal shadows.
+- No green branding.
+- Responsive desktop and mobile layouts.
+- Vendor card and table views.
+- No unnecessary dashboard.
+- Vendor Directory is the main landing page after login.
+
+## Security
+
+- Employee access only.
+- Validate environment variables before the API serves traffic.
+- Keep secrets out of source control. `.env.example` files contain placeholders only.
+- Authentication will use JWT in secure HTTP-only cookies.
+- Vendor catalogs and documents will be stored in private AWS S3 buckets.
+- Basic API security includes secure headers, a restricted browser origin, a JSON body size limit, and rate limiting.
+
+## Delivery phases
+
+Phase 1 — Project foundation:
+
+- Initialize the frontend and backend applications.
+- Configure TypeScript, ESLint, and Prettier.
+- Configure Tailwind CSS and shadcn/ui.
+- Establish the modular backend folder structure.
+- Configure environment variable validation and `.env.example` files.
+- Configure centralized error handling and basic security middleware.
+- Implement `GET /api/v1/health`.
+- Configure the frontend development proxy.
+- Add development, build, lint, and type-check scripts.
+
+Phase 1 does not include authentication, database models, vendor CRUD, S3 uploads, or full application screens.
+
+Later phases, not started:
+
+- MongoDB connection and collection models.
+- Employee authentication.
+- Category management.
+- Vendor create, view, edit, search, and filter.
+- Private catalog and document upload, preview, and download.

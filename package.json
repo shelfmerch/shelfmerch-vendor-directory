@@ -1,0 +1,20 @@
+{
+  "name": "shelfmerch-vendor-directory",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Internal ShelfMerch vendor directory",
+  "scripts": {
+    "dev": "concurrently -n api,web -c gray,black \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "build": "npm run build --prefix backend && npm run build --prefix frontend",
+    "lint": "npm run lint --prefix backend && npm run lint --prefix frontend",
+    "typecheck": "npm run typecheck --prefix backend && npm run typecheck --prefix frontend",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "prettier": "^3.10.3"
+  }
+}
