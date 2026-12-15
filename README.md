@@ -171,8 +171,25 @@ shelfmerch-vendor-directory/
 └── README.md
 ```
 
-Product requirements live in [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md).
+Product requirements live in [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md). The vendor API contract is in [docs/VENDOR_API.md](docs/VENDOR_API.md).
+
+## Vendors
+
+Every active employee sees and edits the same vendor records. `createdBy` and `updatedBy` are accountability fields, not visibility rules.
+
+| Method | Path | Who |
+| --- | --- | --- |
+| `POST` | `/api/v1/vendors` | Admin and employee. Creates an active vendor |
+| `GET` | `/api/v1/vendors` | Admin and employee. Paginated shared list |
+| `GET` | `/api/v1/vendors/:id` | Admin and employee |
+| `PATCH` | `/api/v1/vendors/:id` | Admin and employee. Partial edit, not status |
+| `PATCH` | `/api/v1/vendors/:id/status` | Admin only. `active` or `inactive` |
+| `GET` | `/api/v1/categories` | Admin and employee. Active categories, alphabetical |
+
+List queries accept `page`, `limit` (default 20, maximum 100), `status`, `sortBy` (`companyName`, `country`, `createdAt`, `updatedAt`), and `sortOrder` (`asc` or `desc`). The default sort is `createdAt` descending.
+
+Create and update responses include `warnings.duplicates` when another vendor has the same company name, mobile number, or email. The save still succeeds. There is no vendor delete endpoint.
 
 ## Next phase
 
-Add vendor listing, create, and edit for signed-in employees. Do not add public registration, vendor login, or document uploads yet.
+Add category administration. Do not add public registration, vendor login, or document uploads yet.

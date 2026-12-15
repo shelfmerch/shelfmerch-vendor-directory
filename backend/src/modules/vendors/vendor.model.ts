@@ -121,6 +121,9 @@ vendorSchema.path('moq').validate({
 })
 
 export type VendorStatus = 'active' | 'inactive'
-export type VendorDocument = InferSchemaType<typeof vendorSchema>
+export type VendorDocument = InferSchemaType<typeof vendorSchema> & {
+  _id: mongoose.Types.ObjectId
+}
 
-export const Vendor = mongoose.models.Vendor ?? mongoose.model('Vendor', vendorSchema)
+export const Vendor = (mongoose.models.Vendor ??
+  mongoose.model('Vendor', vendorSchema)) as mongoose.Model<VendorDocument>

@@ -202,8 +202,17 @@ Phase 3B — Employee management and invitation-based onboarding:
 
 Phase 3 does not include vendor CRUD, category management APIs, or S3 uploads. All employees see the same vendor data. `createdBy` and `updatedBy` record accountability and do not isolate records.
 
+Phase 4 — Vendor management backend:
+
+- Create, list, view, and edit shared vendor records for active administrators and employees.
+- Administrator-only vendor activation and deactivation. No permanent deletion.
+- Read-only active category list for vendor forms.
+- Non-blocking duplicate warnings for company name, mobile number, and email.
+
+The request and response contract is documented in [VENDOR_API.md](VENDOR_API.md).
+
 Later phases, not started:
 
-- Vendor create, view, edit, search, and filter.
-- Category management.
+- Category administration.
+- Vendor search and category, country, and city filters.
 - Private catalog and document upload, preview, and download.

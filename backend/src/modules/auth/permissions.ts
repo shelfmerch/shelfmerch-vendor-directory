@@ -7,6 +7,7 @@ export const permissions = {
   'documents.read': ['admin', 'employee'],
   'documents.delete': ['admin'],
   'vendors.status': ['admin'],
+  'categories.read': ['admin', 'employee'],
   'categories.manage': ['admin'],
   'users.manage': ['admin'],
 } as const satisfies Record<string, readonly UserRole[]>

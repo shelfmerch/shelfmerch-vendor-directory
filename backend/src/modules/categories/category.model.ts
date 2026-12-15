@@ -32,6 +32,9 @@ categorySchema.pre('validate', function () {
   }
 })
 
-export type CategoryDocument = InferSchemaType<typeof categorySchema>
+export type CategoryDocument = InferSchemaType<typeof categorySchema> & {
+  _id: mongoose.Types.ObjectId
+}
 
-export const Category = mongoose.models.Category ?? mongoose.model('Category', categorySchema)
+export const Category = (mongoose.models.Category ??
+  mongoose.model('Category', categorySchema)) as mongoose.Model<CategoryDocument>
