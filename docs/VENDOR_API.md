@@ -16,8 +16,12 @@ All routes require an authenticated, active employee. State-changing requests al
 | Edit vendor details | Yes | Yes |
 | Change vendor status | Yes | No |
 | List active categories | Yes | Yes |
+| List inactive or all categories | Yes | No |
+| Create, rename, or change category status | Yes | No |
+| Search and filter vendors | Yes | Yes |
+| Read vendor filter options | Yes | Yes |
 
-Missing authentication returns `401`. An employee calling the status endpoint returns `403`. An inactive account returns `401` even if an older access cookie is still present.
+Missing authentication returns `401`. An employee calling an administrator-only endpoint returns `403`. An inactive account returns `401` even if an older access cookie is still present.
 
 ## Vendor fields
 
@@ -32,7 +36,7 @@ Missing authentication returns `401`. An employee calling the status endpoint re
 | `state` | Optional | Optional | Send `null` or `""` to clear |
 | `city` | Optional | Optional | Send `null` or `""` to clear |
 | `address` | Optional | Optional | Send `null` or `""` to clear |
-| `categoryIds` | Required | Optional | At least one active category. Duplicates are removed |
+| `categoryIds` | Required | Optional | At least one category. Duplicates are removed. See category rules below |
 | `moq` | Optional | Optional | Free text, up to 200 characters. Send `null` or `""` to clear |
 
 Unknown fields are rejected. Clients cannot set `status`, `createdBy`, `updatedBy`, `createdAt`, or `updatedAt` on create or edit. New vendors are always `active`. Status changes use the status endpoint.
@@ -67,7 +71,7 @@ Phone numbers are stored as entered after trimming, including a leading `+` and 
 
 Omitted optional fields are returned as `null`. `createdBy` or `updatedBy` is `null` only when that employee record no longer exists. Responses never include password hashes, sessions, or tokens.
 
-Assigned categories are returned even if a category is later deactivated. A deactivated category cannot be selected again.
+Assigned categories are returned with their current names, including after a rename or deactivation. Vendor documents are not rewritten when a category is renamed. Creating a vendor requires every selected category to be active. Editing a vendor may keep inactive categories that are already assigned. Adding an inactive category that is not already assigned returns `400`. Activating the category makes it selectable again.
 
 ## Create vendor
 
@@ -115,10 +119,30 @@ Returns every vendor in the application. Visibility is not filtered by the signe
 | `page` | `1` | Integer, minimum 1 |
 | `limit` | `20` | Integer, 1–100 |
 | `status` | all statuses | `active` or `inactive` |
+| `search` | none | Text, maximum 100 characters |
+| `categoryId` | none | One id, or comma-separated ids |
+| `country` | none | Exact country, maximum 100 characters |
+| `state` | none | Exact state, maximum 100 characters |
+| `city` | none | Exact city, maximum 100 characters |
 | `sortBy` | `createdAt` | `companyName`, `country`, `createdAt`, `updatedAt` |
 | `sortOrder` | `desc` | `asc` or `desc` |
 
-Sorting adds the vendor id as a tiebreaker, in the same direction, so the order stays stable. The default is the most recently created vendor first.
+Sorting adds the vendor id as a tiebreaker, in the same direction, so the order stays stable. The default is the most recently created vendor first. MOQ is free text, so it cannot be sorted or filtered as a number.
+
+Filters of different types combine with AND. Multiple category ids combine with OR: a vendor matches when it belongs to any selected category.
+
+```text
+GET /api/v1/vendors?categoryId=674c1f0b9c0d4e0012ab3401,674c1f0b9c0d4e0012ab3402&country=India&status=active&page=1&limit=20
+GET /api/v1/vendors?search=global&country=India&city=Hyderabad
+```
+
+`search` is trimmed. A blank search is ignored. Matching is a case-insensitive partial match across company name, contact person, mobile number, WhatsApp number, email, country, state, city, and category name. Category-name search includes inactive categories, so an older association can still be found by its current name. A search with at least three digits also matches mobile and WhatsApp numbers when separators such as spaces, parentheses, or hyphens are present.
+
+`country`, `state`, and `city` are exact matches. Letter case and repeated internal spaces do not matter. They are not partial matches; use `search` for a partial location match.
+
+An empty result is `200` with `"data": []` and `total: 0`. `total` and `totalPages` count the filtered set. Unknown query keys are ignored. A known key with an invalid value, including a non-string value, returns `400`.
+
+Substring search cannot use a normal MongoDB index because the match can start anywhere in the field. As the vendor collection grows, those searches may read more of the collection. Filters on status, category, country, state, and city, and the default created-at sort, can use indexes. This application does not use Atlas Search or another search service.
 
 ```json
 {
@@ -133,7 +157,36 @@ Sorting adds the vendor id as a tiebreaker, in the same direction, so the order 
 }
 ```
 
-Search, category, country, and city filters are not part of this endpoint.
+## Filter options
+
+`GET /api/v1/vendors/filter-options`
+
+Returns the locations and categories currently stored on vendor records. Values are unique, blank values are omitted, and locations are sorted alphabetically. Categories are sorted by name.
+
+```json
+{
+  "success": true,
+  "data": {
+    "countries": ["China", "India", "Vietnam"],
+    "states": ["Maharashtra", "Telangana"],
+    "cities": ["Hyderabad", "Mumbai", "Shenzhen"],
+    "categories": [
+      { "id": "674c1f0b9c0d4e0012ab3401", "name": "Electronics" }
+    ]
+  }
+}
+```
+
+Optional query parameters narrow the lists:
+
+| Query | Effect |
+| --- | --- |
+| `status` | Limits every list to vendors with that status |
+| `categoryId` | Limits countries, states, and cities to vendors in any selected category. The category list itself stays complete for the other filters |
+| `country` | Limits states, cities, and categories. The country list stays complete so another country can still be chosen |
+| `state` | Limits cities and categories |
+
+Inactive categories remain in `categories` when a matching vendor is still assigned to them. Locations are not hardcoded.
 
 ## Vendor details
 
@@ -204,9 +257,13 @@ Warnings do not block the save and records are not merged. The vendor being edit
 
 ## Categories
 
+Categories are a flat list. There are no subcategories. The seeded categories keep their existing ids. These endpoints do not reseed or delete them.
+
+### List categories
+
 `GET /api/v1/categories`
 
-Returns active categories, sorted by name. Inactive categories are omitted. This is read-only. Creating or editing categories is not available yet.
+The default response, used by the add-vendor form, returns active categories sorted by name:
 
 ```json
 {
@@ -217,14 +274,88 @@ Returns active categories, sorted by name. Inactive categories are omitted. This
 }
 ```
 
+Employees always receive this active list. `status=inactive` or `status=all` returns `403` for an employee.
+
+Administrators may pass:
+
+| Query | Values |
+| --- | --- |
+| `status` | `active`, `inactive`, or `all`. Default is active |
+| `search` | Partial category name, maximum 80 characters |
+
+When an administrator sends `status` or `search`, each item also includes `vendorCount`, `createdAt`, and `updatedAt`. `vendorCount` counts every vendor assigned to that category, including inactive vendors. The count uses one aggregation, not one query per category.
+
+```json
+{
+  "id": "674c1f0b9c0d4e0012ab3401",
+  "name": "Apparel",
+  "isActive": true,
+  "vendorCount": 4,
+  "createdAt": "2026-12-15T10:00:00.000Z",
+  "updatedAt": "2026-12-15T10:00:00.000Z"
+}
+```
+
+### Create category
+
+`POST /api/v1/categories`
+
+Administrators only. Returns `201`.
+
+```json
+{ "name": "Kitchenware" }
+```
+
+The name is trimmed, internal spaces are collapsed, and it must be 1–80 characters and contain a letter or number. `isActive` is `true`. Unknown fields are rejected. A name that matches an existing category without regard to case returns `409` with `"A category with that name already exists."`
+
+```json
+{
+  "success": true,
+  "message": "Category created",
+  "data": {
+    "id": "674c1f0b9c0d4e0012ab3499",
+    "name": "Kitchenware",
+    "isActive": true,
+    "vendorCount": 0,
+    "createdAt": "2026-12-15T10:00:00.000Z",
+    "updatedAt": "2026-12-15T10:00:00.000Z"
+  }
+}
+```
+
+### Rename category
+
+`PATCH /api/v1/categories/:id`
+
+Administrators only.
+
+```json
+{ "name": "Kitchen & Home" }
+```
+
+The category id stays the same, and vendors that already use it keep that id. Their next response shows the new name. A duplicate name returns `409`. A malformed id returns `400`. An unknown id returns `404`.
+
+### Category status
+
+`PATCH /api/v1/categories/:id/status`
+
+Administrators only. There is no category delete endpoint.
+
+```json
+{ "isActive": false }
+```
+
+Repeating the current value succeeds. An inactive category is left out of the normal category list, so it cannot be chosen for a new vendor. Vendors already assigned to it remain readable, and an edit that does not change categories keeps the assignment. Sending the same inactive id back while editing categories is allowed. Sending a different inactive id is rejected. Setting `isActive` to `true` makes the category available again.
+
 ## Errors
 
 | Status | When |
 | --- | --- |
-| `400` | Invalid body, malformed vendor id, empty update, or a category that is missing or inactive |
+| `400` | Invalid body or query, malformed id, empty vendor update, or a category that is missing, inactive for a new assignment, or an invalid name |
 | `401` | No active session |
-| `403` | CSRF check failed, or an employee changed vendor status |
-| `404` | Vendor id is valid but no vendor exists |
+| `403` | CSRF check failed, or an employee called an administrator-only vendor or category operation |
+| `404` | Vendor or category id is valid but no record exists |
+| `409` | Category name already exists |
 | `500` | Unexpected failure |
 
 Validation errors use `{ "success": false, "message": "Validation failed", "details": [{ "path": "companyName", "message": "..." }] }`. Other errors use `{ "success": false, "message": "..." }`.

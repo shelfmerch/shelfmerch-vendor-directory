@@ -5,12 +5,14 @@ import { Vendor, type VendorDocument } from './vendor.model.js'
 import type {
   DuplicateMatch,
   DuplicateWarning,
+  VendorFilterOptions,
   VendorList,
   VendorRecord,
   VendorWarnings,
 } from './vendor.types.js'
 import {
   createVendorSchema,
+  filterOptionsSchema,
   listVendorsSchema,
   updateVendorSchema,
   vendorStatusSchema,
@@ -123,6 +125,107 @@ const assertActiveCategories = async (ids: string[]): Promise<mongoose.Types.Obj
 
   return ids.map((id) => new mongoose.Types.ObjectId(id))
 }
+
+const resolveCategoryUpdate = async (
+  ids: string[],
+  retainedIds: string[],
+): Promise<mongoose.Types.ObjectId[]> => {
+  const retained = new Set(retainedIds)
+  const found = await Category.find({ _id: { $in: ids } }).select('_id isActive')
+  const byId = new Map(found.map((category) => [category._id.toString(), category.isActive]))
+
+  if (ids.some((id) => !byId.has(id) || (byId.get(id) === false && !retained.has(id)))) {
+    throw new AppError('Select at least one active category.', 400)
+  }
+
+  return ids.map((id) => new mongoose.Types.ObjectId(id))
+}
+
+const exactText = (value: string): { $regex: string; $options: 'i' } => ({
+  $regex: `^${value.trim().replace(/\s+/g, ' ').split(' ').map(escapeRegex).join('\\s+')}$`,
+  $options: 'i',
+})
+
+const containsText = (value: string): { $regex: string; $options: 'i' } => ({
+  $regex: escapeRegex(value.trim()),
+  $options: 'i',
+})
+
+const searchClauses = async (search: string): Promise<mongoose.QueryFilter<VendorDocument>[]> => {
+  const pattern = containsText(search)
+  const clauses: mongoose.QueryFilter<VendorDocument>[] = [
+    { companyName: pattern },
+    { contactPerson: pattern },
+    { mobileNumber: pattern },
+    { whatsappNumber: pattern },
+    { email: pattern },
+    { country: pattern },
+    { state: pattern },
+    { city: pattern },
+  ]
+  const digits = search.replace(/\D/g, '')
+
+  if (digits.length >= 3) {
+    const phonePattern = { $regex: digits.split('').join('\\D*') }
+    clauses.push({ mobileNumber: phonePattern }, { whatsappNumber: phonePattern })
+  }
+
+  const categories = await Category.find({ name: pattern }).select('_id')
+
+  if (categories.length > 0) {
+    clauses.push({ categoryIds: { $in: categories.map((category) => category._id) } })
+  }
+
+  return clauses
+}
+
+const vendorFilter = async (input: {
+  status?: 'active' | 'inactive'
+  search?: string
+  categoryId?: string[]
+  country?: string
+  state?: string
+  city?: string
+}): Promise<mongoose.QueryFilter<VendorDocument>> => {
+  const clauses: mongoose.QueryFilter<VendorDocument>[] = []
+
+  if (input.status) {
+    clauses.push({ status: input.status })
+  }
+
+  if (input.country) {
+    clauses.push({ country: exactText(input.country) })
+  }
+
+  if (input.state) {
+    clauses.push({ state: exactText(input.state) })
+  }
+
+  if (input.city) {
+    clauses.push({ city: exactText(input.city) })
+  }
+
+  if (input.categoryId && input.categoryId.length > 0) {
+    clauses.push({
+      categoryIds: { $in: input.categoryId.map((id) => new mongoose.Types.ObjectId(id)) },
+    })
+  }
+
+  if (input.search) {
+    clauses.push({ $or: await searchClauses(input.search) })
+  }
+
+  return clauses.length === 0 ? {} : { $and: clauses }
+}
+
+const sortedValues = (values: unknown[]): string[] =>
+  [
+    ...new Set(
+      values
+        .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+        .map((value) => value.trim()),
+    ),
+  ].sort((left, right) => left.localeCompare(right, 'en', { sensitivity: 'base' }))
 
 const assignClearable = (
   set: Record<string, unknown>,
@@ -245,7 +348,7 @@ export const createVendor = async (
 
 export const listVendors = async (query: unknown): Promise<VendorList> => {
   const input = listVendorsSchema.parse(query)
-  const filter = input.status ? { status: input.status } : {}
+  const filter = await vendorFilter(input)
   const direction = input.sortOrder === 'asc' ? 1 : -1
   const skip = (input.page - 1) * input.limit
   const [total, rows] = await Promise.all([
@@ -317,11 +420,14 @@ export const updateVendor = async (
     throw new AppError('At least one field is required.', 400)
   }
 
-  await loadVendor(id)
+  const current = await loadVendor(id)
   const { set, unset } = applyUpdate(input, actorId)
 
   if (input.categoryIds) {
-    set.categoryIds = await assertActiveCategories(input.categoryIds)
+    set.categoryIds = await resolveCategoryUpdate(
+      input.categoryIds,
+      current.categoryIds.map((category) => category._id.toString()),
+    )
   }
 
   if (typeof set.email === 'string') {
@@ -341,6 +447,39 @@ export const updateVendor = async (
   return {
     data: toVendorRecord(vendor),
     warnings: await warningsFor(vendor),
+  }
+}
+
+export const getVendorFilterOptions = async (query: unknown): Promise<VendorFilterOptions> => {
+  const input = filterOptionsSchema.parse(query)
+  const shared = {
+    status: input.status,
+    categoryId: input.categoryId,
+  }
+  const located = {
+    ...shared,
+    country: input.country,
+    state: input.state,
+  }
+  const [countries, states, cities, categoryIds] = await Promise.all([
+    Vendor.distinct('country', await vendorFilter(shared)),
+    Vendor.distinct('state', await vendorFilter({ ...shared, country: input.country })),
+    Vendor.distinct('city', await vendorFilter(located)),
+    Vendor.distinct(
+      'categoryIds',
+      await vendorFilter({ status: input.status, country: input.country, state: input.state }),
+    ),
+  ])
+  const categories = await Category.find({ _id: { $in: categoryIds } }).select('name').sort({ name: 1 })
+
+  return {
+    countries: sortedValues(countries),
+    states: sortedValues(states),
+    cities: sortedValues(cities),
+    categories: categories.map((category) => ({
+      id: category._id.toString(),
+      name: category.name,
+    })),
   }
 }
 

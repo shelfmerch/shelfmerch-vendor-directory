@@ -211,8 +211,20 @@ Phase 4 — Vendor management backend:
 
 The request and response contract is documented in [VENDOR_API.md](VENDOR_API.md).
 
+Phase 5 — Category administration:
+
+- Administrators create, rename, activate, and deactivate categories. Employees can read active categories.
+- Names stay unique without regard to case. Existing category ids and vendor associations are preserved.
+- An inactive category stays on vendors that already use it, and cannot be newly assigned until it is activated again.
+- Administrator category lists can include vendor counts and timestamps. The default list used by the vendor form stays the short active list.
+
+Phase 6 — Vendor search and filters:
+
+- The existing vendor list accepts search, category, country, state, city, and status filters.
+- Search is a case-insensitive partial match on company, contact, phone, WhatsApp, email, location, and category name.
+- `GET /api/v1/vendors/filter-options` returns the locations and categories present on current vendor records.
+- Substring search may scan the vendor collection. Equality filters and the created-at sort use indexes. No external search service is used.
+
 Later phases, not started:
 
-- Category administration.
-- Vendor search and category, country, and city filters.
 - Private catalog and document upload, preview, and download.

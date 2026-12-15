@@ -2,7 +2,14 @@ import { Router } from 'express'
 import { authenticate } from '../../middleware/authenticate.js'
 import { requirePermission } from '../../middleware/authorize.js'
 import { AppError } from '../../utils/AppError.js'
-import { createVendor, getVendor, listVendors, updateVendor, updateVendorStatus } from './vendor.service.js'
+import {
+  createVendor,
+  getVendor,
+  getVendorFilterOptions,
+  listVendors,
+  updateVendor,
+  updateVendorStatus,
+} from './vendor.service.js'
 
 export const vendorsRouter = Router()
 
@@ -17,9 +24,26 @@ const actorId = (id: string | undefined): string => {
 }
 
 vendorsRouter.get('/', requirePermission('vendors.read'), async (req, res) => {
-  const { page, limit, status, sortBy, sortOrder } = req.query
-  const result = await listVendors({ page, limit, status, sortBy, sortOrder })
+  const { page, limit, status, sortBy, sortOrder, search, categoryId, country, state, city } = req.query
+  const result = await listVendors({
+    page,
+    limit,
+    status,
+    sortBy,
+    sortOrder,
+    search,
+    categoryId,
+    country,
+    state,
+    city,
+  })
   res.json({ success: true, ...result })
+})
+
+vendorsRouter.get('/filter-options', requirePermission('vendors.read'), async (req, res) => {
+  const { status, categoryId, country, state } = req.query
+  const data = await getVendorFilterOptions({ status, categoryId, country, state })
+  res.json({ success: true, data })
 })
 
 vendorsRouter.post('/', requirePermission('vendors.write'), async (req, res) => {

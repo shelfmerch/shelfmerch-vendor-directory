@@ -31,6 +31,35 @@ const categoryIds = z
 
 const optionalQuery = (value: unknown) => (value === undefined || value === '' ? undefined : value)
 
+const queryText = (max: number) =>
+  z.preprocess((value) => {
+    if (typeof value !== 'string') {
+      return value
+    }
+
+    const trimmed = value.trim()
+    return trimmed.length === 0 ? undefined : trimmed
+  }, z.string().max(max).optional())
+
+const categoryIdQuery = z.preprocess((value) => {
+  if (value === undefined || value === '') {
+    return undefined
+  }
+
+  const parts = Array.isArray(value) ? value : [value]
+
+  if (parts.some((part) => typeof part !== 'string')) {
+    return value
+  }
+
+  const ids = parts
+    .flatMap((part) => (part as string).split(','))
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+
+  return ids.length > 0 ? [...new Set(ids)] : undefined
+}, z.array(objectId).min(1).optional())
+
 export const createVendorSchema = z
   .object({
     companyName: requiredText(200),
@@ -79,6 +108,20 @@ export const listVendorsSchema = z
       z.enum(['companyName', 'country', 'createdAt', 'updatedAt']).default('createdAt'),
     ),
     sortOrder: z.preprocess(optionalQuery, z.enum(['asc', 'desc']).default('desc')),
+    search: queryText(100),
+    categoryId: categoryIdQuery,
+    country: queryText(100),
+    state: queryText(100),
+    city: queryText(100),
+  })
+  .strict()
+
+export const filterOptionsSchema = z
+  .object({
+    status: z.preprocess(optionalQuery, z.enum(['active', 'inactive']).optional()),
+    categoryId: categoryIdQuery,
+    country: queryText(100),
+    state: queryText(100),
   })
   .strict()
 

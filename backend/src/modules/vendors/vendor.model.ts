@@ -114,6 +114,8 @@ vendorSchema.index({ country: 1 })
 vendorSchema.index({ city: 1 })
 vendorSchema.index({ status: 1 })
 vendorSchema.index({ mobileNumber: 1 })
+vendorSchema.index({ state: 1 })
+vendorSchema.index({ createdAt: -1 })
 
 vendorSchema.path('moq').validate({
   validator: (value: unknown) => value === undefined || value === null || typeof value === 'string',

@@ -51,3 +51,10 @@ export type VendorList = {
     totalPages: number
   }
 }
+
+export type VendorFilterOptions = {
+  countries: string[]
+  states: string[]
+  cities: string[]
+  categories: VendorCategory[]
+}

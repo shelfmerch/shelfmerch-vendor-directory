@@ -1,21 +1,39 @@
 import { Router } from 'express'
 import { authenticate } from '../../middleware/authenticate.js'
 import { requirePermission } from '../../middleware/authorize.js'
-import { Category } from './category.model.js'
+import { AppError } from '../../utils/AppError.js'
+import {
+  createCategory,
+  listCategories,
+  renameCategory,
+  updateCategoryStatus,
+} from './category.service.js'
 
 export const categoriesRouter = Router()
 
-categoriesRouter.use(authenticate, requirePermission('categories.read'))
+categoriesRouter.use(authenticate)
 
-categoriesRouter.get('/', async (_req, res) => {
-  const categories = await Category.find({ isActive: true }).sort({ name: 1 }).select('name isActive')
+categoriesRouter.get('/', requirePermission('categories.read'), async (req, res) => {
+  if (!req.authUser) {
+    throw new AppError('Authentication required', 401)
+  }
 
-  res.json({
-    success: true,
-    data: categories.map((category) => ({
-      id: category._id.toString(),
-      name: category.name,
-      isActive: category.isActive,
-    })),
-  })
+  const { status, search } = req.query
+  const data = await listCategories({ status, search }, req.authUser.role)
+  res.json({ success: true, data })
+})
+
+categoriesRouter.post('/', requirePermission('categories.manage'), async (req, res) => {
+  const data = await createCategory(req.body)
+  res.status(201).json({ success: true, message: 'Category created', data })
+})
+
+categoriesRouter.patch('/:id/status', requirePermission('categories.manage'), async (req, res) => {
+  const data = await updateCategoryStatus(String(req.params.id), req.body)
+  res.json({ success: true, message: 'Category updated', data })
+})
+
+categoriesRouter.patch('/:id', requirePermission('categories.manage'), async (req, res) => {
+  const data = await renameCategory(String(req.params.id), req.body)
+  res.json({ success: true, message: 'Category updated', data })
 })

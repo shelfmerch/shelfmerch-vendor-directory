@@ -34,6 +34,8 @@ categorySchema.pre('validate', function () {
 
 export type CategoryDocument = InferSchemaType<typeof categorySchema> & {
   _id: mongoose.Types.ObjectId
+  createdAt: Date
+  updatedAt: Date
 }
 
 export const Category = (mongoose.models.Category ??
