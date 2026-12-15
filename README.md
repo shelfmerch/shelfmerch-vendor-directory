@@ -2,7 +2,7 @@
 
 Internal application for ShelfMerch employees to keep vendor contacts, order minimums, categories, catalogs, and price lists in one place.
 
-Employees sign in with invitation-based accounts. Vendor records, category administration, and vendor search are available. Catalog and document uploads are not implemented yet.
+Employees sign in with invitation-based accounts. Vendor records, category administration, vendor search, and private catalog uploads are available.
 
 ## Applications
 
@@ -166,12 +166,15 @@ shelfmerch-vendor-directory/
 ├── frontend/
 ├── backend/
 ├── docs/
-│   └── PROJECT_SPEC.md
+│   ├── PROJECT_SPEC.md
+│   ├── VENDOR_API.md
+│   ├── DOCUMENT_API.md
+│   └── S3_SETUP.md
 ├── .gitignore
 └── README.md
 ```
 
-Product requirements live in [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md). The vendor API contract is in [docs/VENDOR_API.md](docs/VENDOR_API.md).
+Product requirements live in [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md). The vendor API contract is in [docs/VENDOR_API.md](docs/VENDOR_API.md). Document uploads are described in [docs/DOCUMENT_API.md](docs/DOCUMENT_API.md) and [docs/S3_SETUP.md](docs/S3_SETUP.md).
 
 ## Vendors
 
@@ -196,6 +199,12 @@ A normal category list returns `{ id, name, isActive }` for active categories. A
 
 Create and update responses include `warnings.duplicates` when another vendor has the same company name, mobile number, or email. The save still succeeds. There is no vendor or category delete endpoint.
 
+## Documents
+
+Catalogs and other vendor files are optional. The browser uploads each file directly to a private S3 bucket after the API issues a short-lived authorization. The API confirms the object before the document appears on the vendor. Every active employee can list, preview, and download the same documents. Only an administrator can remove one. Files are not malware-scanned. See [docs/S3_SETUP.md](docs/S3_SETUP.md).
+
+If `AWS_REGION` and `AWS_S3_BUCKET` are blank, vendor and category features keep working. Upload, preview, download, and removal return `503` with `Document storage is not configured.`
+
 ## Next phase
 
-Add private catalog and document upload. Do not add public registration or vendor login.
+Do not add public registration, vendor login, or a public document URL.

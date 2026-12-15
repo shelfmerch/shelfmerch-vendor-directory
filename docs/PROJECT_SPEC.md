@@ -156,7 +156,7 @@ Do not add website, product subcategory, or notes fields.
 - The first administrator is created with `npm run create-admin --prefix backend`. There is no public registration.
 - Later employees are invited by an administrator. They set their own password from a single-use link. Accounts are not created until that invitation is accepted, and invitees cannot sign in before then.
 - Invitation and password-reset email uses this application's own Nodemailer transport and `APP_URL`. It does not depend on another ShelfMerch mailer.
-- Vendor catalogs and documents will be stored in private AWS S3 buckets.
+- Vendor catalogs and documents are stored in a private AWS S3 bucket. The browser uploads directly with a short-lived authorization. Permanent public URLs are not used. Setup is in [S3_SETUP.md](S3_SETUP.md).
 - Basic API security includes secure headers, a restricted browser origin, a JSON body size limit, and rate limiting.
 
 ## Delivery phases
@@ -225,6 +225,13 @@ Phase 6 — Vendor search and filters:
 - `GET /api/v1/vendors/filter-options` returns the locations and categories present on current vendor records.
 - Substring search may scan the vendor collection. Equality filters and the created-at sort use indexes. No external search service is used.
 
+Phase 7 — Private catalogs and documents:
+
+- Employees upload catalogs, price lists, brochures, images, and other allowed files from the vendor profile or while saving a vendor.
+- Files go directly to a private S3 bucket. The API verifies the object before saving document metadata.
+- Every active employee can list, preview, and download the same documents. Only an administrator can remove a document.
+- The contract is in [DOCUMENT_API.md](DOCUMENT_API.md).
+
 Later phases, not started:
 
-- Private catalog and document upload, preview, and download.
+- Malware scanning of uploaded files. Signature checks are in place, but no scanner is configured.

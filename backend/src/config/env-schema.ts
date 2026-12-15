@@ -95,6 +95,11 @@ export const envSchema = z
     AWS_S3_BUCKET: optionalString,
     AWS_ACCESS_KEY_ID: optionalString,
     AWS_SECRET_ACCESS_KEY: optionalString,
+    AWS_SESSION_TOKEN: optionalString,
+    S3_MAX_FILE_SIZE_MB: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(1).max(50).default(50),
+    ),
   })
   .superRefine((value, context) => {
     if (value.NODE_ENV === 'production' && !value.MONGODB_URI) {
@@ -138,6 +143,22 @@ export const envSchema = z
         code: 'custom',
         path: ['EMAIL_USER'],
         message: 'EMAIL_USER and EMAIL_PASSWORD must both be set',
+      })
+    }
+
+    if (Boolean(value.AWS_ACCESS_KEY_ID) !== Boolean(value.AWS_SECRET_ACCESS_KEY)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['AWS_SECRET_ACCESS_KEY'],
+        message: 'AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must both be set',
+      })
+    }
+
+    if (value.AWS_SESSION_TOKEN && !value.AWS_ACCESS_KEY_ID) {
+      context.addIssue({
+        code: 'custom',
+        path: ['AWS_SESSION_TOKEN'],
+        message: 'AWS_SESSION_TOKEN requires access key credentials',
       })
     }
 

@@ -359,3 +359,5 @@ Repeating the current value succeeds. An inactive category is left out of the no
 | `500` | Unexpected failure |
 
 Validation errors use `{ "success": false, "message": "Validation failed", "details": [{ "path": "companyName", "message": "..." }] }`. Other errors use `{ "success": false, "message": "..." }`.
+
+Vendor document upload, preview, download, and removal are a separate contract in [DOCUMENT_API.md](DOCUMENT_API.md). Those routes do not change vendor create or edit. A vendor can be saved with no documents.

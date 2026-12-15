@@ -1,3 +1,10 @@
+import { DirectorySelect } from '@/components/ui/DirectorySelect'
+import {
+  formatFileSize,
+  queueDocuments,
+  uploadQueuedDocuments,
+  type QueuedDocument,
+} from '@/lib/document-files'
 import { notify } from '@/lib/feedback'
 import { SearchableSelect } from '@/components/vendors/SearchableSelect'
 import { MultiCheckSelect } from '@/components/vendors/MultiCheckSelect'
@@ -14,7 +21,8 @@ import {
 } from '@/lib/vendor-form'
 import { ApiError } from '@/services/api'
 import { createVendor, updateVendor } from '@/services/vendors'
-import type { Vendor, VendorCategory } from '@/types/vendor'
+import { documentTypeLabels, documentTypes, type DocumentType } from '@/types/document'
+import type { DuplicateWarning, Vendor, VendorCategory } from '@/types/vendor'
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 
@@ -35,6 +43,8 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
   )
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
+  const [documents, setDocuments] = useState<QueuedDocument[]>([])
+  const [documentError, setDocumentError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const countries = useMemo(
     () =>
@@ -91,7 +101,7 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
 
     const payload = vendor ? updateVendorPayload(vendor, values) : createVendorPayload(values)
 
-    if (vendor && Object.keys(payload).length === 0) {
+    if (vendor && Object.keys(payload).length === 0 && documents.length === 0) {
       notify('No changes to save.', 'info')
       return
     }
@@ -101,14 +111,30 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
     let redirecting = false
 
     try {
-      const result = vendor ? await updateVendor(vendor.id, payload) : await createVendor(payload)
-      const duplicates = result.warnings?.duplicates ?? []
-      notify(duplicates.length ? 'Vendor saved. Check possible duplicates.' : vendor ? 'Vendor updated' : 'Vendor saved')
-      await navigate(`/vendors?vendor=${result.data.id}`, {
+      let savedId = vendor?.id ?? ''
+      let duplicates: DuplicateWarning[] = []
+      let notice = vendor ? 'Vendor updated' : 'Vendor saved'
+
+      if (!vendor || Object.keys(payload).length > 0) {
+        const result = vendor ? await updateVendor(vendor.id, payload) : await createVendor(payload)
+        savedId = result.data.id
+        duplicates = result.warnings?.duplicates ?? []
+      }
+
+      if (documents.length > 0) {
+        const outcome = await uploadQueuedDocuments(savedId, documents, () => undefined, new AbortController().signal)
+
+        if (outcome.failed > 0) {
+          notice = `Vendor saved. ${outcome.failed} ${outcome.failed === 1 ? 'document' : 'documents'} could not be uploaded. Retry from the vendor details.`
+        }
+      }
+
+      notify(duplicates.length ? 'Vendor saved. Check possible duplicates.' : notice)
+      await navigate(`/vendors?vendor=${savedId}`, {
         state: {
-          notice: vendor ? 'Vendor updated' : 'Vendor saved',
+          notice,
           duplicates,
-          savedId: result.data.id,
+          savedId,
         },
       })
     } catch (error) {
@@ -300,9 +326,60 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
         <header>
           <h2>Catalogs and documents</h2>
         </header>
-        <p className="px-5 py-4 text-sm text-neutral-600">
-          Catalog and price list uploads will be available later. You can save this vendor without a document.
-        </p>
+        <div className="grid gap-3 px-5 py-4 text-sm">
+          <p className="text-neutral-600">
+            Documents are optional. You can save this vendor and add catalogs later.
+          </p>
+          <label className="inline-flex h-9 w-fit cursor-pointer items-center rounded-md border px-3 font-medium hover:border-black">
+            Choose files
+            <input
+              type="file"
+              multiple
+              accept=".pdf,.xls,.xlsx,.jpg,.jpeg,.png,.webp"
+              className="sr-only"
+              onChange={(event) => {
+                const next = queueDocuments([...(event.target.files ?? [])])
+                setDocumentError(next.errors[0] ?? null)
+                setDocuments((current) => [...current, ...next.queued])
+                event.target.value = ''
+              }}
+            />
+          </label>
+          {documentError ? (
+            <p role="alert" className="text-destructive">
+              {documentError}
+            </p>
+          ) : null}
+          {documents.length > 0 ? (
+            <ul className="grid gap-2">
+              {documents.map((item) => (
+                <li key={item.key} className="grid gap-2 rounded-lg border px-3 py-2 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-center">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{item.file.name}</p>
+                    <p className="text-xs text-neutral-500">{formatFileSize(item.file.size)}</p>
+                  </div>
+                  <DirectorySelect
+                    label={`Document type for ${item.file.name}`}
+                    value={item.documentType}
+                    options={Object.fromEntries(documentTypes.map((type) => [type, documentTypeLabels[type]])) as Record<DocumentType, string>}
+                    onChange={(documentType) =>
+                      setDocuments((current) =>
+                        current.map((entry) => (entry.key === item.key ? { ...entry, documentType } : entry)),
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="text-left text-xs font-medium"
+                    onClick={() => setDocuments((current) => current.filter((entry) => entry.key !== item.key))}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       </section>
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

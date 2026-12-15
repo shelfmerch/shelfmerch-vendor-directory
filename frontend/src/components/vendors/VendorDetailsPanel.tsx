@@ -1,3 +1,4 @@
+import { VendorDocuments } from '@/components/vendors/VendorDocuments'
 import { notify } from '@/lib/feedback'
 import { Button } from '@/components/ui/button'
 import type { Vendor } from '@/types/vendor'
@@ -127,6 +128,7 @@ export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, o
                   <Detail label="Created" value={formatWhen(vendor.createdAt)} />
                   <Detail label="Last updated" value={formatWhen(vendor.updatedAt)} />
                 </dl>
+                <VendorDocuments vendorId={vendor.id} isAdmin={isAdmin} />
               </>
             ) : null}
           </div>

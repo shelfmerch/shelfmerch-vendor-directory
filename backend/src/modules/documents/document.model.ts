@@ -62,6 +62,11 @@ const documentSchema = new Schema(
 )
 
 export type DocumentType = (typeof documentTypes)[number]
-export type DocumentRecord = InferSchemaType<typeof documentSchema>
+export type DocumentRecord = InferSchemaType<typeof documentSchema> & {
+  _id: mongoose.Types.ObjectId
+  createdAt: Date
+}
 
-export const DocumentModel = mongoose.models.Document ?? mongoose.model('Document', documentSchema)
+export const DocumentModel =
+  (mongoose.models.Document as mongoose.Model<DocumentRecord> | undefined) ??
+  mongoose.model<DocumentRecord>('Document', documentSchema)
