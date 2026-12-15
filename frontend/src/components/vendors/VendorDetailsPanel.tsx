@@ -2,9 +2,9 @@ import { VendorDocuments } from '@/components/vendors/VendorDocuments'
 import { notify } from '@/lib/feedback'
 import { Button } from '@/components/ui/button'
 import type { Vendor } from '@/types/vendor'
-import { Check, CircleCheck, CircleSlash, Copy, Pencil, X } from 'lucide-react'
+import { Check, CircleCheck, CircleSlash, Copy, ExternalLink, Mail, MessageCircle, Pencil, Phone, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 type Props = {
@@ -16,7 +16,25 @@ type Props = {
   onStatus: () => void
 }
 
-const text = (value: string | null | undefined) => (value && value.trim().length > 0 ? value : '—')
+const present = (value: string | null | undefined): value is string => Boolean(value && value.trim().length > 0)
+
+const firstPhone = (value: string) =>
+  value.split(/\s*(?:,|;|\/|&|\n|\bor\b|\band\b)\s*/i).find((part) => part.trim())?.trim() ?? value
+
+const telHref = (value: string) => {
+  const part = firstPhone(value)
+  const digits = part.replace(/\D/g, '')
+  return `tel:${part.trim().startsWith('+') ? '+' : ''}${digits}`
+}
+
+const safeHref = (value: string) => {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : null
+  } catch {
+    return null
+  }
+}
 
 const formatWhen = (value: string) => {
   const date = new Date(value)
@@ -32,6 +50,8 @@ const formatWhen = (value: string) => {
 
 export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, onStatus }: Props) {
   const [feedback, setFeedback] = useState<string | null>(null)
+  const [bankFor, setBankFor] = useState<string | null>(null)
+  const bankVisible = bankFor === vendor?.id
   useEffect(() => {
     if (!feedback) return
     const timer = window.setTimeout(() => setFeedback(null), 1800)
@@ -41,7 +61,7 @@ export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, o
   const copy = async (label: string, value: string) => {
     try {
       await navigator.clipboard.writeText(value)
-      notify(label === 'Email' ? 'Email copied' : label + ' number copied')
+      notify(`${label} copied`)
       setFeedback(label)
     } catch {
       notify('Copy failed', 'error')
@@ -103,28 +123,116 @@ export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, o
                     </span>
                   ))}
                 </div>
+                <div className="mb-4 flex flex-wrap gap-2">
+                  {present(vendor.mobileNumber) ? (
+                    <QuickLink href={telHref(vendor.mobileNumber)} icon={<Phone size={14} />}>
+                      Call
+                    </QuickLink>
+                  ) : null}
+                  {present(vendor.alternateMobileNumber) ? (
+                    <QuickLink href={telHref(vendor.alternateMobileNumber)} icon={<Phone size={14} />}>
+                      Call alternative
+                    </QuickLink>
+                  ) : null}
+                  {present(vendor.whatsappNumber) ? (
+                    <QuickLink
+                      href={`https://wa.me/${firstPhone(vendor.whatsappNumber).replace(/\D/g, '')}`}
+                      icon={<MessageCircle size={14} />}
+                      external
+                    >
+                      WhatsApp
+                    </QuickLink>
+                  ) : null}
+                  {present(vendor.email) ? (
+                    <QuickLink href={`mailto:${vendor.email}`} icon={<Mail size={14} />}>
+                      Email
+                    </QuickLink>
+                  ) : null}
+                  {present(vendor.productLink) && safeHref(vendor.productLink) ? (
+                    <QuickLink href={safeHref(vendor.productLink) ?? ''} icon={<ExternalLink size={14} />} external>
+                      Product link
+                    </QuickLink>
+                  ) : null}
+                  {present(vendor.groupLink) && safeHref(vendor.groupLink) ? (
+                    <QuickLink href={safeHref(vendor.groupLink) ?? ''} icon={<ExternalLink size={14} />} external>
+                      Group link
+                    </QuickLink>
+                  ) : null}
+                </div>
                 <dl className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-x-3 gap-y-3 text-sm">
-                  <Detail label="Contact person" value={text(vendor.contactPerson)} />
-                  {Object.entries({
-                    Mobile: vendor.mobileNumber,
-                    WhatsApp: vendor.whatsappNumber,
-                    Email: vendor.email,
-                  }).map(([label, value]) => (
+                  {present(vendor.taxRegistrationNumber) ? (
                     <ContactDetail
-                      key={label}
-                      label={label}
-                      value={value}
+                      label="GST / Tax number"
+                      value={vendor.taxRegistrationNumber}
                       onCopy={copy}
-                      copied={feedback === label}
+                      copied={feedback === 'GST / Tax number'}
                     />
-                  ))}
-                  <Detail label="Country" value={vendor.country} />
-                  <Detail label="State" value={text(vendor.state)} />
-                  <Detail label="City" value={text(vendor.city)} />
-                  <Detail label="Address" value={text(vendor.address)} />
-                  <Detail label="MOQ" value={text(vendor.moq)} />
-                  <Detail label="Added by" value={text(vendor.createdBy?.name)} />
-                  <Detail label="Last updated by" value={text(vendor.updatedBy?.name)} />
+                  ) : null}
+                  {present(vendor.contactPerson) ? <Detail label="Contact person" value={vendor.contactPerson} /> : null}
+                  {present(vendor.mobileNumber) ? (
+                    <ContactDetail label="Mobile" value={vendor.mobileNumber} onCopy={copy} copied={feedback === 'Mobile'} />
+                  ) : null}
+                  {present(vendor.whatsappNumber) ? (
+                    <ContactDetail label="WhatsApp" value={vendor.whatsappNumber} onCopy={copy} copied={feedback === 'WhatsApp'} />
+                  ) : null}
+                  {present(vendor.email) ? (
+                    <ContactDetail label="Email" value={vendor.email} onCopy={copy} copied={feedback === 'Email'} />
+                  ) : null}
+                  {present(vendor.alternateContactPerson) || present(vendor.alternateMobileNumber) ? (
+                    <SectionLabel label="Alternative contact" />
+                  ) : null}
+                  {present(vendor.alternateContactPerson) ? (
+                    <Detail label="Alternative contact" value={vendor.alternateContactPerson} />
+                  ) : null}
+                  {present(vendor.alternateMobileNumber) ? (
+                    <ContactDetail
+                      label="Alternative mobile"
+                      value={vendor.alternateMobileNumber}
+                      onCopy={copy}
+                      copied={feedback === 'Alternative mobile'}
+                    />
+                  ) : null}
+                  {present(vendor.country) || present(vendor.state) || present(vendor.city) || present(vendor.address) ? (
+                    <SectionLabel label="Location" />
+                  ) : null}
+                  {present(vendor.country) ? <Detail label="Country" value={vendor.country} /> : null}
+                  {present(vendor.state) ? <Detail label="State" value={vendor.state} /> : null}
+                  {present(vendor.city) ? <Detail label="City" value={vendor.city} /> : null}
+                  {present(vendor.address) ? <Detail label="Address" value={vendor.address} /> : null}
+                  <SectionLabel label="Products" />
+                  {present(vendor.productsOffered) ? <Detail label="Products offered" value={vendor.productsOffered} /> : null}
+                  {present(vendor.productLink) ? <Detail label="Product link" value={vendor.productLink} /> : null}
+                  {present(vendor.moq) ? <Detail label="MOQ" value={vendor.moq} /> : null}
+                  {present(vendor.groupName) || present(vendor.groupLink) ? <SectionLabel label="Communication" /> : null}
+                  {present(vendor.groupName) ? <Detail label="Group name" value={vendor.groupName} /> : null}
+                  {present(vendor.groupLink) ? <Detail label="Group link" value={vendor.groupLink} /> : null}
+                  {isAdmin && vendor.bankDetailsState && vendor.bankDetailsState !== 'empty' ? (
+                    <>
+                      <SectionLabel label="Bank details" />
+                      <dt className="text-neutral-500">Bank details</dt>
+                      <dd className="min-w-0 break-words">
+                        {vendor.bankDetailsState === 'locked' ? (
+                          'Stored. They can be shown after encryption is configured.'
+                        ) : bankVisible ? (
+                          vendor.bankDetails
+                        ) : (
+                          'Hidden'
+                        )}
+                        {vendor.bankDetailsState === 'available' ? (
+                          <button
+                            type="button"
+                            className="ml-2 text-xs font-medium underline"
+                            onClick={() => setBankFor(bankVisible ? null : vendor.id)}
+                          >
+                            {bankVisible ? 'Hide' : 'Reveal'}
+                          </button>
+                        ) : null}
+                      </dd>
+                    </>
+                  ) : null}
+                  <SectionLabel label="Record" />
+                  <Detail label="Added by" value={vendor.createdBy?.name ?? '—'} />
+                  <Detail label="Last updated by" value={vendor.updatedBy?.name ?? '—'} />
                   <Detail label="Created" value={formatWhen(vendor.createdAt)} />
                   <Detail label="Last updated" value={formatWhen(vendor.updatedAt)} />
                 </dl>
@@ -166,6 +274,33 @@ export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, o
   )
 }
 
+function QuickLink({
+  href,
+  icon,
+  external,
+  children,
+}: {
+  href: string
+  icon: ReactNode
+  external?: boolean
+  children: ReactNode
+}) {
+  return (
+    <a
+      href={href}
+      className="inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium hover:border-black"
+      {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+    >
+      {icon}
+      {children}
+    </a>
+  )
+}
+
+function SectionLabel({ label }: { label: string }) {
+  return <div className="col-span-2 pt-2 text-xs font-semibold tracking-wide text-neutral-500 uppercase">{label}</div>
+}
+
 function ContactDetail({
   label,
   value,
@@ -177,7 +312,7 @@ function ContactDetail({
   onCopy: (label: string, value: string) => void
   copied: boolean
 }) {
-  if (!value?.trim()) return <Detail label={label} value={text(value)} />
+  if (!value?.trim()) return null
 
   return (
     <>

@@ -3,32 +3,48 @@ import type { Vendor, VendorWrite } from '@/types/vendor'
 
 export type VendorFormValues = {
   companyName: string
+  taxRegistrationNumber: string
   categoryIds: string[]
+  productsOffered: string
+  productLink: string
   moq: string
   contactPerson: string
   mobileNumber: string
   whatsappNumber: string
   whatsappSame: boolean
   email: string
+  alternateContactPerson: string
+  alternateMobileNumber: string
   country: string
   state: string
   city: string
   address: string
+  groupName: string
+  groupLink: string
+  bankDetails: string
 }
 
 export const emptyVendorForm = (): VendorFormValues => ({
   companyName: '',
+  taxRegistrationNumber: '',
   categoryIds: [],
+  productsOffered: '',
+  productLink: '',
   moq: '',
   contactPerson: '',
   mobileNumber: '',
   whatsappNumber: '',
   whatsappSame: false,
   email: '',
+  alternateContactPerson: '',
+  alternateMobileNumber: '',
   country: '',
   state: '',
   city: '',
   address: '',
+  groupName: '',
+  groupLink: '',
+  bankDetails: '',
 })
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -44,6 +60,29 @@ export const isInternationalPhone = (value: string): boolean => {
   return digits.length >= 7 && digits.length <= 15
 }
 
+const phoneListSeparator = /\s*(?:,|;|\/|&|\n|\bor\b|\band\b)\s*/i
+
+export const isPhoneList = (value: string, maxLength: number): boolean => {
+  const trimmed = value.trim()
+  const parts = trimmed.split(phoneListSeparator).map((part) => part.trim()).filter(Boolean)
+  return trimmed.length > 0 && trimmed.length <= maxLength && parts.length <= 6 && parts.every(isInternationalPhone)
+}
+
+export const isSafeHttpUrl = (value: string, maxLength: number): boolean => {
+  const trimmed = value.trim()
+
+  if (trimmed.length === 0 || trimmed.length > maxLength) {
+    return false
+  }
+
+  try {
+    const url = new URL(trimmed)
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname.length > 0
+  } catch {
+    return false
+  }
+}
+
 export const phoneDigits = (value: string): string => value.replace(/\D/g, '')
 
 export function valuesFromVendor(vendor: Vendor): VendorFormValues {
@@ -52,17 +91,25 @@ export function valuesFromVendor(vendor: Vendor): VendorFormValues {
 
   return {
     companyName: vendor.companyName,
+    taxRegistrationNumber: vendor.taxRegistrationNumber ?? '',
     categoryIds: vendor.categories.map((category) => category.id),
+    productsOffered: vendor.productsOffered ?? '',
+    productLink: vendor.productLink ?? '',
     moq: vendor.moq ?? '',
     contactPerson: vendor.contactPerson ?? '',
-    mobileNumber: vendor.mobileNumber,
+    mobileNumber: vendor.mobileNumber ?? '',
     whatsappNumber: whatsappSame ? '' : (vendor.whatsappNumber ?? ''),
     whatsappSame,
     email: vendor.email ?? '',
-    country: vendor.country,
+    alternateContactPerson: vendor.alternateContactPerson ?? '',
+    alternateMobileNumber: vendor.alternateMobileNumber ?? '',
+    country: vendor.country ?? '',
     state: vendor.state ?? '',
     city: vendor.city ?? '',
     address: vendor.address ?? '',
+    groupName: vendor.groupName ?? '',
+    groupLink: vendor.groupLink ?? '',
+    bankDetails: vendor.bankDetails ?? '',
   }
 }
 
@@ -90,28 +137,58 @@ export function validateVendorForm(values: VendorFormValues): Record<string, str
     errors.moq = 'Use 200 characters or fewer.'
   }
 
+  if (values.productsOffered.trim().length > 2000) {
+    errors.productsOffered = 'Use 2000 characters or fewer.'
+  }
+
+  if (values.productLink.trim() && !isSafeHttpUrl(values.productLink, 2048)) {
+    errors.productLink = 'Enter an http or https link.'
+  }
+
   if (values.contactPerson.trim().length > 200) {
     errors.contactPerson = 'Use 200 characters or fewer.'
   }
 
-  if (!mobileNumber) {
-    errors.mobileNumber = 'Enter a mobile number.'
-  } else if (!isInternationalPhone(mobileNumber)) {
-    errors.mobileNumber = 'Enter a valid international phone number.'
+  if (values.taxRegistrationNumber.trim().length > 100) {
+    errors.taxRegistrationNumber = 'Use 100 characters or fewer.'
+  } else if (values.taxRegistrationNumber.trim() && !/\p{L}|\p{N}/u.test(values.taxRegistrationNumber)) {
+    errors.taxRegistrationNumber = 'Enter the tax registration number.'
   }
 
-  if (whatsappNumber && !isInternationalPhone(whatsappNumber)) {
-    errors.whatsappNumber = 'Enter a valid international phone number.'
+  if (mobileNumber && !isPhoneList(mobileNumber, 200)) {
+    errors.mobileNumber = 'Enter one or more international phone numbers, separated by commas.'
+  }
+
+  if (whatsappNumber && !isPhoneList(whatsappNumber, 200)) {
+    errors.whatsappNumber = 'Enter one or more international phone numbers, separated by commas.'
+  }
+
+  if (values.alternateContactPerson.trim().length > 150) {
+    errors.alternateContactPerson = 'Use 150 characters or fewer.'
+  }
+
+  if (values.alternateMobileNumber.trim() && !isPhoneList(values.alternateMobileNumber, 50)) {
+    errors.alternateMobileNumber = 'Enter an international phone number.'
   }
 
   if (email && !emailPattern.test(email)) {
     errors.email = 'Enter a valid email address.'
   }
 
-  if (!values.country.trim()) {
-    errors.country = 'Select a country.'
-  } else if (values.country.trim().length > 100) {
+  if (values.country.trim().length > 100) {
     errors.country = 'Use 100 characters or fewer.'
+  }
+
+  if (values.groupName.trim().length > 200) {
+    errors.groupName = 'Use 200 characters or fewer.'
+  }
+
+  if (values.groupLink.trim() && !isSafeHttpUrl(values.groupLink, 2048)) {
+    errors.groupLink = 'Enter an http or https link.'
+  }
+
+  if (values.bankDetails.trim().length > 2000) {
+    errors.bankDetails = 'Use 2000 characters or fewer.'
   }
 
   if (values.state.trim().length > 100) {
@@ -134,19 +211,27 @@ const textOrUndefined = (value: string): string | undefined => {
   return trimmed.length > 0 ? trimmed : undefined
 }
 
-export function createVendorPayload(values: VendorFormValues): VendorWrite {
+export function createVendorPayload(values: VendorFormValues, includeBankDetails: boolean): VendorWrite {
   return {
     companyName: values.companyName.trim(),
     categoryIds: values.categoryIds,
-    mobileNumber: values.mobileNumber.trim(),
-    country: values.country.trim(),
+    taxRegistrationNumber: textOrUndefined(values.taxRegistrationNumber),
     contactPerson: textOrUndefined(values.contactPerson),
+    mobileNumber: textOrUndefined(values.mobileNumber),
     whatsappNumber: textOrUndefined(whatsappValue(values)),
     email: textOrUndefined(values.email),
+    alternateContactPerson: textOrUndefined(values.alternateContactPerson),
+    alternateMobileNumber: textOrUndefined(values.alternateMobileNumber),
+    country: textOrUndefined(values.country),
     state: textOrUndefined(values.state),
     city: textOrUndefined(values.city),
     address: textOrUndefined(values.address),
+    productsOffered: textOrUndefined(values.productsOffered),
+    productLink: textOrUndefined(values.productLink),
     moq: textOrUndefined(values.moq),
+    groupName: textOrUndefined(values.groupName),
+    groupLink: textOrUndefined(values.groupLink),
+    ...(includeBankDetails ? { bankDetails: textOrUndefined(values.bankDetails) } : {}),
   }
 }
 
@@ -161,11 +246,8 @@ const sameIds = (left: string[], right: string[]): boolean => {
 
 const assignOptional = (
   body: VendorWrite,
-  key: keyof Pick<
-    VendorWrite,
-    'contactPerson' | 'whatsappNumber' | 'email' | 'state' | 'city' | 'address' | 'moq'
-  >,
-  current: string | null,
+  key: keyof Omit<VendorWrite, 'companyName' | 'categoryIds'>,
+  current: string | null | undefined,
   next: string,
 ) => {
   const value = next.trim()
@@ -177,35 +259,43 @@ const assignOptional = (
   body[key] = value.length === 0 ? null : value
 }
 
-export function updateVendorPayload(vendor: Vendor, values: VendorFormValues): VendorWrite {
+export function updateVendorPayload(
+  vendor: Vendor,
+  values: VendorFormValues,
+  includeBankDetails: boolean,
+): VendorWrite {
   const body: VendorWrite = {}
   const companyName = values.companyName.trim()
-  const mobileNumber = values.mobileNumber.trim()
-  const country = values.country.trim()
 
   if (companyName !== vendor.companyName) {
     body.companyName = companyName
-  }
-
-  if (mobileNumber !== vendor.mobileNumber) {
-    body.mobileNumber = mobileNumber
-  }
-
-  if (country !== vendor.country) {
-    body.country = country
   }
 
   if (!sameIds(values.categoryIds, vendor.categories.map((category) => category.id))) {
     body.categoryIds = values.categoryIds
   }
 
+  assignOptional(body, 'taxRegistrationNumber', vendor.taxRegistrationNumber, values.taxRegistrationNumber)
   assignOptional(body, 'contactPerson', vendor.contactPerson, values.contactPerson)
+  assignOptional(body, 'mobileNumber', vendor.mobileNumber, values.mobileNumber)
   assignOptional(body, 'whatsappNumber', vendor.whatsappNumber, whatsappValue(values))
   assignOptional(body, 'email', vendor.email, values.email)
+  assignOptional(body, 'alternateContactPerson', vendor.alternateContactPerson, values.alternateContactPerson)
+  assignOptional(body, 'alternateMobileNumber', vendor.alternateMobileNumber, values.alternateMobileNumber)
+  assignOptional(body, 'country', vendor.country, values.country)
   assignOptional(body, 'state', vendor.state, values.state)
   assignOptional(body, 'city', vendor.city, values.city)
   assignOptional(body, 'address', vendor.address, values.address)
+  assignOptional(body, 'productsOffered', vendor.productsOffered, values.productsOffered)
+  assignOptional(body, 'productLink', vendor.productLink, values.productLink)
   assignOptional(body, 'moq', vendor.moq, values.moq)
+  assignOptional(body, 'groupName', vendor.groupName, values.groupName)
+  assignOptional(body, 'groupLink', vendor.groupLink, values.groupLink)
+
+  if (includeBankDetails && vendor.bankDetailsState !== 'locked') {
+    assignOptional(body, 'bankDetails', vendor.bankDetails, values.bankDetails)
+  }
+
   return body
 }
 

@@ -15,6 +15,13 @@ export const developmentCategories = [
   'Travel & Lifestyle',
   'Packaging',
   'Other',
+  'T-Shirts',
+  'Mugs',
+  'Caps',
+  'Aprons',
+  'Employee Kits',
+  'Hoodies',
+  'Backpacks',
 ] as const
 
 export const assertDevelopmentSeedTarget = (nodeEnv: string, uri: string | undefined): void => {

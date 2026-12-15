@@ -28,16 +28,30 @@ Missing authentication returns `401`. An employee calling an administrator-only 
 | Field | Create | Update | Notes |
 | --- | --- | --- | --- |
 | `companyName` | Required | Optional | Trimmed, 1–200 characters |
+| `taxRegistrationNumber` | Optional | Optional | 1–100 characters. Any country identifier that contains a letter or number. Send `null` or `""` to clear |
 | `contactPerson` | Optional | Optional | Send `null` or `""` to clear |
-| `mobileNumber` | Required | Optional | International phone string, 7–15 digits |
-| `whatsappNumber` | Optional | Optional | Same phone rules. Send `null` or `""` to clear |
+| `mobileNumber` | Optional | Optional | One or more international numbers, up to 200 characters. Send `null` or `""` to clear |
+| `whatsappNumber` | Optional | Optional | Same phone rules, up to 200 characters. Send `null` or `""` to clear |
 | `email` | Optional | Optional | Valid email, stored lowercase. Send `null` or `""` to clear |
-| `country` | Required | Optional | Trimmed, 1–100 characters |
+| `alternateContactPerson` | Optional | Optional | Up to 150 characters. Send `null` or `""` to clear |
+| `alternateMobileNumber` | Optional | Optional | Phone list, up to 50 characters. Send `null` or `""` to clear |
+| `country` | Optional | Optional | Trimmed, up to 100 characters. Send `null` or `""` to clear |
 | `state` | Optional | Optional | Send `null` or `""` to clear |
 | `city` | Optional | Optional | Send `null` or `""` to clear |
 | `address` | Optional | Optional | Send `null` or `""` to clear |
 | `categoryIds` | Required | Optional | At least one category. Duplicates are removed. See category rules below |
+| `productsOffered` | Optional | Optional | Free text, up to 2000 characters. Send `null` or `""` to clear |
+| `productLink` | Optional | Optional | `http` or `https` URL, up to 2048 characters. Send `null` or `""` to clear |
 | `moq` | Optional | Optional | Free text, up to 200 characters. Send `null` or `""` to clear |
+| `groupName` | Optional | Optional | Up to 200 characters. Send `null` or `""` to clear |
+| `groupLink` | Optional | Optional | `http` or `https` URL, including a WhatsApp group link. Send `null` or `""` to clear |
+| `bankDetails` | Admin only | Admin only | Up to 2000 characters. Requires `BANK_DETAILS_KEY`. Send `null` or `""` to clear |
+
+A phone value may contain up to six numbers separated by a comma, semicolon, slash, ampersand, newline, or the words `and` or `or`. Each number may include a leading `+`, leading zeros, spaces, hyphens, and parentheses, and must contain 7–15 digits. The saved value is the trimmed original text. `0091-9876543210 / +44 20 7946 0958` is stored with both numbers. A value such as `call the office` is rejected rather than shortened.
+
+`javascript:` and `data:` links are rejected. The API does not request the URL.
+
+`bankDetails` is not a normal vendor field in responses. See bank details below.
 
 Unknown fields are rejected. Clients cannot set `status`, `createdBy`, `updatedBy`, `createdAt`, or `updatedAt` on create or edit. New vendors are always `active`. Status changes use the status endpoint.
 
@@ -49,10 +63,13 @@ Phone numbers are stored as entered after trimming, including a leading `+` and 
 {
   "id": "674c1f0b9c0d4e0012ab34cd",
   "companyName": "Global Merchandise Pvt Ltd",
+  "taxRegistrationNumber": null,
   "contactPerson": "Rahul Sharma",
   "mobileNumber": "+919876543210",
   "whatsappNumber": "+919876543210",
   "email": "sales@example.com",
+  "alternateContactPerson": null,
+  "alternateMobileNumber": null,
   "country": "India",
   "state": "Telangana",
   "city": "Hyderabad",
@@ -60,7 +77,11 @@ Phone numbers are stored as entered after trimming, including a leading `+` and 
   "categories": [
     { "id": "674c1f0b9c0d4e0012ab3401", "name": "Apparel" }
   ],
+  "productsOffered": null,
+  "productLink": null,
   "moq": "50 pieces",
+  "groupName": null,
+  "groupLink": null,
   "status": "active",
   "createdBy": { "id": "674c1f0b9c0d4e0012ab34aa", "name": "Asha Menon" },
   "updatedBy": { "id": "674c1f0b9c0d4e0012ab34aa", "name": "Asha Menon" },
@@ -69,7 +90,7 @@ Phone numbers are stored as entered after trimming, including a leading `+` and 
 }
 ```
 
-Omitted optional fields are returned as `null`. `createdBy` or `updatedBy` is `null` only when that employee record no longer exists. Responses never include password hashes, sessions, or tokens.
+Omitted optional fields are returned as `null`. Older records that were saved before these fields existed also return `null` for the new values. `mobileNumber` and `country` may be `null`. `createdBy` or `updatedBy` is `null` only when that employee record no longer exists. Responses never include password hashes, sessions, tokens, or the stored bank-details ciphertext.
 
 Assigned categories are returned with their current names, including after a rename or deactivation. Vendor documents are not rewritten when a category is renamed. Creating a vendor requires every selected category to be active. Editing a vendor may keep inactive categories that are already assigned. Adding an inactive category that is not already assigned returns `400`. Activating the category makes it selectable again.
 
@@ -136,7 +157,7 @@ GET /api/v1/vendors?categoryId=674c1f0b9c0d4e0012ab3401,674c1f0b9c0d4e0012ab3402
 GET /api/v1/vendors?search=global&country=India&city=Hyderabad
 ```
 
-`search` is trimmed. A blank search is ignored. Matching is a case-insensitive partial match across company name, contact person, mobile number, WhatsApp number, email, country, state, city, and category name. Category-name search includes inactive categories, so an older association can still be found by its current name. A search with at least three digits also matches mobile and WhatsApp numbers when separators such as spaces, parentheses, or hyphens are present.
+`search` is trimmed. A blank search is ignored. Matching is a case-insensitive partial match across company name, contact person, alternative contact, mobile number, alternative mobile number, WhatsApp number, email, country, state, city, category name, products offered, group name, and tax registration number. Category-name search includes inactive categories, so an older association can still be found by its current name. A search with at least three digits also matches phone fields when separators such as spaces, parentheses, or hyphens are present. Search does not read bank details, product links, group links, or document storage keys.
 
 `country`, `state`, and `city` are exact matches. Letter case and repeated internal spaces do not matter. They are not partial matches; use `search` for a partial location match.
 
@@ -235,7 +256,7 @@ There is no delete endpoint.
 
 ## Duplicate warnings
 
-Create and update compare the saved vendor with other vendors. A warning is returned when another vendor has the same company name, the same mobile number, or the same email. Comparison ignores letter case, extra internal spaces in the company name, and non-digit characters in the mobile number.
+Create and update compare the saved vendor with other vendors. A warning is returned when another vendor has the same company name, the same email, or any one of the same mobile numbers. Comparison ignores letter case, extra internal spaces in the company name, and non-digit characters inside each phone number. A missing mobile number or email is not compared, so two vendors with those fields empty are not treated as duplicates of each other.
 
 Warnings do not block the save and records are not merged. The vendor being edited is never listed as its own match. At most 10 matches are returned.
 
@@ -255,9 +276,28 @@ Warnings do not block the save and records are not merged. The vendor being edit
 
 `matchedOn` contains one or more of `companyName`, `mobileNumber`, and `email`. Company name, mobile number, and email are not unique in the database. Two real suppliers may share a phone number or an email address.
 
+## Bank details
+
+`bankDetails` may be sent by an administrator on create or update. The value is encrypted with AES-256-GCM before it is written to `bankDetailsCipher`. The plaintext is returned only from `GET /api/v1/vendors/:id` when the caller is an administrator:
+
+```json
+{
+  "bankDetails": "HDFC, account ending 4422",
+  "bankDetailsState": "available"
+}
+```
+
+`bankDetailsState` is `empty` when nothing is stored, `available` when the value was decrypted, and `locked` when a value is stored but `BANK_DETAILS_KEY` is missing or cannot decrypt it. `locked` returns `bankDetails: null` and does not return the ciphertext.
+
+List results, filter options, search, dashboard data drawn from the list, create responses, and update responses omit both `bankDetails` and `bankDetailsState`. Employee detail responses omit them as well.
+
+An employee request that includes `bankDetails` returns `403` with `Bank details are restricted to administrators.` No other field in that request is changed. An administrator request that includes `bankDetails` while `BANK_DETAILS_KEY` is unset returns `503` with `Bank detail storage is not configured.` The key must decode to 32 bytes and must be different from `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET`. The API does not create this key.
+
 ## Categories
 
 Categories are a flat list. There are no subcategories. The seeded categories keep their existing ids. These endpoints do not reseed or delete them.
+
+The development seed can add T-Shirts, Mugs, Caps, Aprons, Employee Kits, Hoodies, and Backpacks beside the original categories. Run `npm run seed:categories --prefix backend` against `shelfmerch_vendors_dev` when those names should exist. The command does not run by itself and does not rename Packaging or any other existing category.
 
 ### List categories
 
@@ -353,7 +393,8 @@ Repeating the current value succeeds. An inactive category is left out of the no
 | --- | --- |
 | `400` | Invalid body or query, malformed id, empty vendor update, or a category that is missing, inactive for a new assignment, or an invalid name |
 | `401` | No active session |
-| `403` | CSRF check failed, or an employee called an administrator-only vendor or category operation |
+| `403` | CSRF check failed, an employee called an administrator-only operation, or an employee sent `bankDetails` |
+| `503` | Bank detail storage is not configured, or document storage is not configured |
 | `404` | Vendor or category id is valid but no record exists |
 | `409` | Category name already exists |
 | `500` | Unexpected failure |

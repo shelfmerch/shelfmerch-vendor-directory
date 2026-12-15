@@ -27,5 +27,39 @@ export const isInternationalPhoneNumber = (value: string): boolean => {
   return digits.length >= 7 && digits.length <= 15
 }
 
+const phoneListSeparator = /\s*(?:,|;|\/|&|\n|\bor\b|\band\b)\s*/i
+
+export const phoneListParts = (value: string): string[] =>
+  value
+    .trim()
+    .split(phoneListSeparator)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+
+export const isPhoneList = (value: string, maxLength = 200): boolean => {
+  const trimmed = value.trim()
+
+  if (trimmed.length === 0 || trimmed.length > maxLength) {
+    return false
+  }
+
+  const parts = phoneListParts(trimmed)
+  return parts.length > 0 && parts.length <= 6 && parts.every(isInternationalPhoneNumber)
+}
+
+export const phoneDigitKeys = (value: string | undefined): string[] => {
+  if (!value?.trim()) {
+    return []
+  }
+
+  return [
+    ...new Set(
+      phoneListParts(value)
+        .map((part) => part.replace(/\D/g, ''))
+        .filter((digits) => digits.length >= 7),
+    ),
+  ]
+}
+
 export const normalizeCategoryName = (name: string): string =>
   name.trim().replace(/\s+/g, ' ').toLowerCase()

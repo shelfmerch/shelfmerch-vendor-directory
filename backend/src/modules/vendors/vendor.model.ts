@@ -1,7 +1,7 @@
 import mongoose, { type InferSchemaType, Schema } from 'mongoose'
 import {
   isEmailAddress,
-  isInternationalPhoneNumber,
+  isPhoneList,
   normalizeEmail,
   normalizeOptionalText,
 } from '../../utils/normalize.js'
@@ -22,21 +22,36 @@ const vendorSchema = new Schema(
       set: normalizeOptionalText,
     },
     contactPerson: optionalText,
+    taxRegistrationNumber: {
+      ...optionalText,
+      maxlength: 100,
+    },
     mobileNumber: {
-      type: String,
-      required: true,
-      trim: true,
-      set: normalizeOptionalText,
+      ...optionalText,
+      maxlength: 200,
       validate: {
-        validator: (value: string) => isInternationalPhoneNumber(value),
-        message: 'Mobile number must be an international phone number',
+        validator: (value: string) => isPhoneList(value, 200),
+        message: 'Mobile number must contain international phone numbers',
       },
     },
     whatsappNumber: {
       ...optionalText,
+      maxlength: 200,
       validate: {
-        validator: (value: string) => isInternationalPhoneNumber(value),
-        message: 'WhatsApp number must be an international phone number',
+        validator: (value: string) => isPhoneList(value, 200),
+        message: 'WhatsApp number must contain international phone numbers',
+      },
+    },
+    alternateContactPerson: {
+      ...optionalText,
+      maxlength: 150,
+    },
+    alternateMobileNumber: {
+      ...optionalText,
+      maxlength: 50,
+      validate: {
+        validator: (value: string) => isPhoneList(value, 50),
+        message: 'Alternative mobile number must contain international phone numbers',
       },
     },
     email: {
@@ -49,16 +64,18 @@ const vendorSchema = new Schema(
         message: 'Email address is invalid',
       },
     },
-    country: {
-      type: String,
-      required: true,
-      trim: true,
-      minlength: 1,
-      set: normalizeOptionalText,
-    },
+    country: optionalText,
     state: optionalText,
     city: optionalText,
     address: optionalText,
+    productsOffered: {
+      ...optionalText,
+      maxlength: 2000,
+    },
+    productLink: {
+      ...optionalText,
+      maxlength: 2048,
+    },
     categoryIds: {
       type: [
         {
@@ -71,6 +88,18 @@ const vendorSchema = new Schema(
         validator: (value: mongoose.Types.ObjectId[]) => value.length > 0,
         message: 'At least one category is required',
       },
+    },
+    groupName: {
+      ...optionalText,
+      maxlength: 200,
+    },
+    groupLink: {
+      ...optionalText,
+      maxlength: 2048,
+    },
+    bankDetailsCipher: {
+      type: String,
+      maxlength: 20000,
     },
     moq: {
       type: String,

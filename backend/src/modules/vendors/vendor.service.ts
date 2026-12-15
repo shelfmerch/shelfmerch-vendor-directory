@@ -1,6 +1,12 @@
 import mongoose from 'mongoose'
 import { Category } from '../categories/category.model.js'
 import { AppError } from '../../utils/AppError.js'
+import { phoneDigitKeys } from '../../utils/normalize.js'
+import {
+  bankDetailsKeyConfigured,
+  decryptBankDetails,
+  encryptBankDetails,
+} from './bank-details.js'
 import { Vendor, type VendorDocument } from './vendor.model.js'
 import type {
   DuplicateMatch,
@@ -26,21 +32,34 @@ type PopulatedRef = { _id: mongoose.Types.ObjectId; name: string }
 type PopulatedVendor = {
   _id: mongoose.Types.ObjectId
   companyName: string
+  taxRegistrationNumber?: string
   contactPerson?: string
-  mobileNumber: string
+  mobileNumber?: string
   whatsappNumber?: string
   email?: string
-  country: string
+  alternateContactPerson?: string
+  alternateMobileNumber?: string
+  country?: string
   state?: string
   city?: string
   address?: string
   categoryIds: PopulatedRef[]
+  productsOffered?: string
+  productLink?: string
   moq?: string
+  groupName?: string
+  groupLink?: string
+  bankDetailsCipher?: string
   status: 'active' | 'inactive'
   createdBy: PopulatedRef | null
   updatedBy: PopulatedRef | null
   createdAt: Date
   updatedAt: Date
+}
+
+type Actor = {
+  id: string
+  role: 'admin' | 'employee'
 }
 
 const textOrNull = (value: string | null | undefined): string | undefined => {
@@ -53,10 +72,9 @@ const textOrNull = (value: string | null | undefined): string | undefined => {
 
 const companyKey = (value: string): string => value.trim().replace(/\s+/g, ' ').toLowerCase()
 
-const phoneKey = (value: string | undefined): string | undefined => {
-  const digits = value?.replace(/\D/g, '') ?? ''
-  return digits.length > 0 ? digits : undefined
-}
+const phonePattern = (digits: string): { $regex: string } => ({
+  $regex: `(^|\\D)${digits.split('').join('\\D*')}(\\D|$)`,
+})
 
 const emailKey = (value: string | undefined): string | undefined => {
   const normalized = value?.trim().toLowerCase()
@@ -73,28 +91,53 @@ const actorOf = (value: PopulatedRef | null): VendorRecord['createdBy'] => {
   return { id: value._id.toString(), name: value.name }
 }
 
-const toVendorRecord = (vendor: PopulatedVendor): VendorRecord => ({
-  id: vendor._id.toString(),
-  companyName: vendor.companyName,
-  contactPerson: vendor.contactPerson ?? null,
-  mobileNumber: vendor.mobileNumber,
-  whatsappNumber: vendor.whatsappNumber ?? null,
-  email: vendor.email ?? null,
-  country: vendor.country,
-  state: vendor.state ?? null,
-  city: vendor.city ?? null,
-  address: vendor.address ?? null,
-  categories: vendor.categoryIds.map((category) => ({
-    id: category._id.toString(),
-    name: category.name,
-  })),
-  moq: vendor.moq ?? null,
-  status: vendor.status,
-  createdBy: actorOf(vendor.createdBy),
-  updatedBy: actorOf(vendor.updatedBy),
-  createdAt: vendor.createdAt.toISOString(),
-  updatedAt: vendor.updatedAt.toISOString(),
-})
+const toVendorRecord = (vendor: PopulatedVendor, includeBankDetails = false): VendorRecord => {
+  const record: VendorRecord = {
+    id: vendor._id.toString(),
+    companyName: vendor.companyName,
+    taxRegistrationNumber: vendor.taxRegistrationNumber ?? null,
+    contactPerson: vendor.contactPerson ?? null,
+    mobileNumber: vendor.mobileNumber ?? null,
+    whatsappNumber: vendor.whatsappNumber ?? null,
+    email: vendor.email ?? null,
+    alternateContactPerson: vendor.alternateContactPerson ?? null,
+    alternateMobileNumber: vendor.alternateMobileNumber ?? null,
+    country: vendor.country ?? null,
+    state: vendor.state ?? null,
+    city: vendor.city ?? null,
+    address: vendor.address ?? null,
+    categories: vendor.categoryIds.map((category) => ({
+      id: category._id.toString(),
+      name: category.name,
+    })),
+    productsOffered: vendor.productsOffered ?? null,
+    productLink: vendor.productLink ?? null,
+    moq: vendor.moq ?? null,
+    groupName: vendor.groupName ?? null,
+    groupLink: vendor.groupLink ?? null,
+    status: vendor.status,
+    createdBy: actorOf(vendor.createdBy),
+    updatedBy: actorOf(vendor.updatedBy),
+    createdAt: vendor.createdAt.toISOString(),
+    updatedAt: vendor.updatedAt.toISOString(),
+  }
+
+  if (!includeBankDetails) {
+    return record
+  }
+
+  if (!vendor.bankDetailsCipher) {
+    return { ...record, bankDetails: null, bankDetailsState: 'empty' }
+  }
+
+  const bankDetails = decryptBankDetails(vendor.bankDetailsCipher)
+
+  if (bankDetails === null) {
+    return { ...record, bankDetails: null, bankDetailsState: 'locked' }
+  }
+
+  return { ...record, bankDetails, bankDetailsState: 'available' }
+}
 
 const loadVendor = async (id: string): Promise<PopulatedVendor> => {
   if (!objectIdPattern.test(id)) {
@@ -157,17 +200,26 @@ const searchClauses = async (search: string): Promise<mongoose.QueryFilter<Vendo
     { companyName: pattern },
     { contactPerson: pattern },
     { mobileNumber: pattern },
+    { alternateContactPerson: pattern },
+    { alternateMobileNumber: pattern },
     { whatsappNumber: pattern },
     { email: pattern },
     { country: pattern },
     { state: pattern },
     { city: pattern },
+    { productsOffered: pattern },
+    { groupName: pattern },
+    { taxRegistrationNumber: pattern },
   ]
   const digits = search.replace(/\D/g, '')
 
   if (digits.length >= 3) {
-    const phonePattern = { $regex: digits.split('').join('\\D*') }
-    clauses.push({ mobileNumber: phonePattern }, { whatsappNumber: phonePattern })
+    const flexiblePhone = { $regex: digits.split('').join('\\D*') }
+    clauses.push(
+      { mobileNumber: flexiblePhone },
+      { whatsappNumber: flexiblePhone },
+      { alternateMobileNumber: flexiblePhone },
+    )
   }
 
   const categories = await Category.find({ name: pattern }).select('_id')
@@ -252,7 +304,7 @@ const findDuplicateWarnings = async (
   excludeId?: string,
 ): Promise<DuplicateWarning[]> => {
   const company = companyKey(vendor.companyName)
-  const mobile = phoneKey(vendor.mobileNumber)
+  const mobileKeys = phoneDigitKeys(vendor.mobileNumber)
   const email = emailKey(vendor.email)
   const clauses: Record<string, unknown>[] = []
 
@@ -265,8 +317,8 @@ const findDuplicateWarnings = async (
     })
   }
 
-  if (mobile) {
-    clauses.push({ mobileNumber: { $regex: `^\\D*${mobile.split('').join('\\D*')}\\D*$` } })
+  for (const digits of mobileKeys) {
+    clauses.push({ mobileNumber: phonePattern(digits) })
   }
 
   if (email) {
@@ -296,7 +348,7 @@ const findDuplicateWarnings = async (
       matchedOn.push('companyName')
     }
 
-    if (mobile && phoneKey(match.mobileNumber) === mobile) {
+    if (mobileKeys.some((digits) => phoneDigitKeys(match.mobileNumber).includes(digits))) {
       matchedOn.push('mobileNumber')
     }
 
@@ -316,27 +368,53 @@ const warningsFor = async (vendor: PopulatedVendor): Promise<VendorWarnings> => 
   duplicates: await findDuplicateWarnings(vendor, vendor._id.toString()),
 })
 
+const bankCipherFor = (value: string | null | undefined, role: Actor['role']): string | null | undefined => {
+  if (value === undefined) {
+    return undefined
+  }
+
+  if (role !== 'admin') {
+    throw new AppError('Bank details are restricted to administrators.', 403)
+  }
+
+  if (!bankDetailsKeyConfigured()) {
+    throw new AppError('Bank detail storage is not configured.', 503)
+  }
+
+  const text = textOrNull(value)
+  return text ? encryptBankDetails(text) : null
+}
+
 export const createVendor = async (
   body: unknown,
-  actorId: string,
+  actor: Actor,
 ): Promise<{ data: VendorRecord; warnings: VendorWarnings }> => {
   const input = createVendorSchema.parse(body)
+  const bankDetailsCipher = bankCipherFor(input.bankDetails, actor.role)
   const categoryIds = await assertActiveCategories(input.categoryIds)
   const created = await Vendor.create({
     companyName: input.companyName,
+    taxRegistrationNumber: textOrNull(input.taxRegistrationNumber),
     contactPerson: textOrNull(input.contactPerson),
-    mobileNumber: input.mobileNumber,
+    mobileNumber: textOrNull(input.mobileNumber),
     whatsappNumber: textOrNull(input.whatsappNumber),
     email: textOrNull(input.email)?.toLowerCase(),
-    country: input.country,
+    alternateContactPerson: textOrNull(input.alternateContactPerson),
+    alternateMobileNumber: textOrNull(input.alternateMobileNumber),
+    country: textOrNull(input.country),
     state: textOrNull(input.state),
     city: textOrNull(input.city),
     address: textOrNull(input.address),
+    productsOffered: textOrNull(input.productsOffered),
+    productLink: textOrNull(input.productLink),
     categoryIds,
     moq: textOrNull(input.moq),
+    groupName: textOrNull(input.groupName),
+    groupLink: textOrNull(input.groupLink),
+    ...(bankDetailsCipher ? { bankDetailsCipher } : {}),
     status: 'active',
-    createdBy: actorId,
-    updatedBy: actorId,
+    createdBy: actor.id,
+    updatedBy: actor.id,
   })
   const vendor = await loadVendor(created._id.toString())
 
@@ -365,7 +443,7 @@ export const listVendors = async (query: unknown): Promise<VendorList> => {
   ])
 
   return {
-    data: rows.map(toVendorRecord),
+    data: rows.map((row) => toVendorRecord(row)),
     pagination: {
       page: input.page,
       limit: input.limit,
@@ -375,25 +453,20 @@ export const listVendors = async (query: unknown): Promise<VendorList> => {
   }
 }
 
-export const getVendor = async (id: string): Promise<VendorRecord> => toVendorRecord(await loadVendor(id))
+export const getVendor = async (id: string, role: Actor['role']): Promise<VendorRecord> =>
+  toVendorRecord(await loadVendor(id), role === 'admin')
 
-const applyUpdate = (input: UpdateVendorInput, actorId: string) => {
-  const set: Record<string, unknown> = { updatedBy: actorId }
+const applyUpdate = (input: UpdateVendorInput, actor: Actor) => {
+  const set: Record<string, unknown> = { updatedBy: actor.id }
   const unset: Record<string, 1> = {}
 
   if (input.companyName !== undefined) {
     set.companyName = input.companyName
   }
 
-  if (input.mobileNumber !== undefined) {
-    set.mobileNumber = input.mobileNumber
-  }
-
-  if (input.country !== undefined) {
-    set.country = input.country
-  }
-
+  assignClearable(set, unset, 'taxRegistrationNumber', input.taxRegistrationNumber)
   assignClearable(set, unset, 'contactPerson', input.contactPerson)
+  assignClearable(set, unset, 'mobileNumber', input.mobileNumber)
   assignClearable(set, unset, 'whatsappNumber', input.whatsappNumber)
   assignClearable(
     set,
@@ -401,10 +474,25 @@ const applyUpdate = (input: UpdateVendorInput, actorId: string) => {
     'email',
     input.email === undefined || input.email === null ? input.email : input.email.toLowerCase(),
   )
+  assignClearable(set, unset, 'alternateContactPerson', input.alternateContactPerson)
+  assignClearable(set, unset, 'alternateMobileNumber', input.alternateMobileNumber)
+  assignClearable(set, unset, 'country', input.country)
   assignClearable(set, unset, 'state', input.state)
   assignClearable(set, unset, 'city', input.city)
   assignClearable(set, unset, 'address', input.address)
+  assignClearable(set, unset, 'productsOffered', input.productsOffered)
+  assignClearable(set, unset, 'productLink', input.productLink)
   assignClearable(set, unset, 'moq', input.moq)
+  assignClearable(set, unset, 'groupName', input.groupName)
+  assignClearable(set, unset, 'groupLink', input.groupLink)
+
+  const bankDetailsCipher = bankCipherFor(input.bankDetails, actor.role)
+
+  if (bankDetailsCipher) {
+    set.bankDetailsCipher = bankDetailsCipher
+  } else if (bankDetailsCipher === null) {
+    unset.bankDetailsCipher = 1
+  }
 
   return { set, unset }
 }
@@ -412,7 +500,7 @@ const applyUpdate = (input: UpdateVendorInput, actorId: string) => {
 export const updateVendor = async (
   id: string,
   body: unknown,
-  actorId: string,
+  actor: Actor,
 ): Promise<{ data: VendorRecord; warnings: VendorWarnings }> => {
   const input = updateVendorSchema.parse(body)
 
@@ -421,7 +509,7 @@ export const updateVendor = async (
   }
 
   const current = await loadVendor(id)
-  const { set, unset } = applyUpdate(input, actorId)
+  const { set, unset } = applyUpdate(input, actor)
 
   if (input.categoryIds) {
     set.categoryIds = await resolveCategoryUpdate(

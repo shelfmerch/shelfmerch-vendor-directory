@@ -11,19 +11,30 @@ export type VendorActor = {
   name: string
 } | null
 
+export type BankDetailsState = 'empty' | 'available' | 'locked'
+
 export type Vendor = {
   id: string
   companyName: string
+  taxRegistrationNumber: string | null
   contactPerson: string | null
-  mobileNumber: string
+  mobileNumber: string | null
   whatsappNumber: string | null
   email: string | null
-  country: string
+  alternateContactPerson: string | null
+  alternateMobileNumber: string | null
+  country: string | null
   state: string | null
   city: string | null
   address: string | null
   categories: VendorCategory[]
+  productsOffered: string | null
+  productLink: string | null
   moq: string | null
+  groupName: string | null
+  groupLink: string | null
+  bankDetails?: string | null
+  bankDetailsState?: BankDetailsState
   status: VendorStatus
   createdBy: VendorActor
   updatedBy: VendorActor
@@ -88,14 +99,22 @@ export type VendorFilterOptions = {
 
 export type VendorWrite = {
   companyName?: string
+  taxRegistrationNumber?: string | null
   contactPerson?: string | null
-  mobileNumber?: string
+  mobileNumber?: string | null
   whatsappNumber?: string | null
   email?: string | null
-  country?: string
+  alternateContactPerson?: string | null
+  alternateMobileNumber?: string | null
+  country?: string | null
   state?: string | null
   city?: string | null
   address?: string | null
+  productsOffered?: string | null
+  productLink?: string | null
   categoryIds?: string[]
   moq?: string | null
+  groupName?: string | null
+  groupLink?: string | null
+  bankDetails?: string | null
 }

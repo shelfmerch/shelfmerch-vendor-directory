@@ -101,21 +101,29 @@ Do not modify any existing ShelfMerch application outside this repository. Do no
 
 ## Vendor information
 
-Employee-entered fields:
+Employee-entered fields. Only company name and at least one product category are required. Older records that omit a new field stay valid.
 
-1. Vendor / Company Name
-2. Contact Person Name
-3. Mobile Number
-4. WhatsApp Number
-5. Email Address
-6. Country
-7. State / Province
-8. City
-9. Address
-10. Product Categories (multiple selections)
-11. MOQ (Minimum Order Quantity, stored as a string)
-12. Catalogs & Documents (multiple files)
-13. Vendor Status (Active / Inactive)
+1. Company Name
+2. GST / Tax Registration Number
+3. Contact Person / Owner
+4. Mobile Number, including several international numbers in one value
+5. WhatsApp Number
+6. Email Address
+7. Alternative Contact Person
+8. Alternative Mobile Number
+9. Country
+10. State / Province
+11. City
+12. Address
+13. Product Categories (multiple selections)
+14. Products Offered
+15. Product / Catalog Link
+16. MOQ (Minimum Order Quantity, stored as a string)
+17. Catalogs & Documents (multiple files)
+18. Group Name
+19. Group Link
+20. Bank Details, administrator only and encrypted at rest
+21. Vendor Status (Active / Inactive)
 
 System-generated fields:
 
@@ -125,7 +133,7 @@ System-generated fields:
 - Created At
 - Updated At
 
-Do not add website, product subcategory, or notes fields.
+Product and group links must be HTTP or HTTPS. The application does not fetch those links. There are no subcategories. Bank details use `BANK_DETAILS_KEY`, a 32-byte base64 key that is not a JWT secret. Without that key, bank-detail writes are refused and nothing is stored in plaintext.
 
 ## UI and UX
 
@@ -221,7 +229,7 @@ Phase 5 — Category administration:
 Phase 6 — Vendor search and filters:
 
 - The existing vendor list accepts search, category, country, state, city, and status filters.
-- Search is a case-insensitive partial match on company, contact, phone, WhatsApp, email, location, and category name.
+- Search is a case-insensitive partial match on company, contacts, phone numbers, WhatsApp, email, location, category name, products offered, group name, and tax registration number. Bank details and private links are excluded.
 - `GET /api/v1/vendors/filter-options` returns the locations and categories present on current vendor records.
 - Substring search may scan the vendor collection. Equality filters and the created-at sort use indexes. No external search service is used.
 
@@ -232,6 +240,13 @@ Phase 7 — Private catalogs and documents:
 - Every active employee can list, preview, and download the same documents. Only an administrator can remove a document.
 - The contract is in [DOCUMENT_API.md](DOCUMENT_API.md).
 
+Phase 8 — Spreadsheet field alignment:
+
+- One vendor record can carry the company, contact, location, product, communication, and document fields used across the sourcing sheets.
+- The same vendor can belong to several categories, including the additional flat categories T-Shirts, Mugs, Caps, Aprons, Employee Kits, Hoodies, and Backpacks. Adding them is a manual development seed, not an automatic migration.
+- Bank details are visible and editable only by administrators, and only after encryption is configured.
+
 Later phases, not started:
 
 - Malware scanning of uploaded files. Signature checks are in place, but no scanner is configured.
+- AWS bucket setup and a live document upload check. The document feature is implemented and storage stays unavailable until credentials are added.

@@ -10,19 +10,30 @@ export type VendorActor = {
   name: string
 }
 
+export type BankDetailsState = 'empty' | 'available' | 'locked'
+
 export type VendorRecord = {
   id: string
   companyName: string
+  taxRegistrationNumber: string | null
   contactPerson: string | null
-  mobileNumber: string
+  mobileNumber: string | null
   whatsappNumber: string | null
   email: string | null
-  country: string
+  alternateContactPerson: string | null
+  alternateMobileNumber: string | null
+  country: string | null
   state: string | null
   city: string | null
   address: string | null
   categories: VendorCategory[]
+  productsOffered: string | null
+  productLink: string | null
   moq: string | null
+  groupName: string | null
+  groupLink: string | null
+  bankDetails?: string | null
+  bankDetailsState?: BankDetailsState
   status: VendorStatus
   createdBy: VendorActor | null
   updatedBy: VendorActor | null

@@ -47,7 +47,10 @@ vendorsRouter.get('/filter-options', requirePermission('vendors.read'), async (r
 })
 
 vendorsRouter.post('/', requirePermission('vendors.write'), async (req, res) => {
-  const result = await createVendor(req.body, actorId(req.authUser?.id))
+  const result = await createVendor(req.body, {
+    id: actorId(req.authUser?.id),
+    role: req.authUser?.role ?? 'employee',
+  })
   res.status(201).json({ success: true, message: 'Vendor created', ...result })
 })
 
@@ -57,11 +60,14 @@ vendorsRouter.patch('/:id/status', requirePermission('vendors.status'), async (r
 })
 
 vendorsRouter.get('/:id', requirePermission('vendors.read'), async (req, res) => {
-  const data = await getVendor(String(req.params.id))
+  const data = await getVendor(String(req.params.id), req.authUser?.role ?? 'employee')
   res.json({ success: true, data })
 })
 
 vendorsRouter.patch('/:id', requirePermission('vendors.write'), async (req, res) => {
-  const result = await updateVendor(String(req.params.id), req.body, actorId(req.authUser?.id))
+  const result = await updateVendor(String(req.params.id), req.body, {
+    id: actorId(req.authUser?.id),
+    role: req.authUser?.role ?? 'employee',
+  })
   res.json({ success: true, message: 'Vendor updated', ...result })
 })

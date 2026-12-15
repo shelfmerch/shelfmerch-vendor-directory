@@ -65,7 +65,7 @@ const readQuery = (params: URLSearchParams): VendorListQuery => {
   }
 }
 
-const place = (city: string | null, country: string) => [city, country].filter(Boolean).join(', ')
+const place = (city: string | null, country: string | null) => [city, country].filter(Boolean).join(', ')
 
 const emptyDraft = (): VendorFilterDraft => ({
   categoryId: [],
@@ -596,7 +596,7 @@ export function VendorsPage() {
                       </span>
                     </td>
                     <td data-label="Location">{place(vendor.city, vendor.country) || '—'}</td>
-                    <td data-label="Mobile">{vendor.mobileNumber}</td>
+                    <td data-label="Mobile">{vendor.mobileNumber || '—'}</td>
                     <td data-label="MOQ">{vendor.moq || '—'}</td>
                     <td data-label="Status">
                       <span className="state" data-status={vendor.status}>

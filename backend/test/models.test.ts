@@ -35,15 +35,25 @@ const indexKeys = (schema: mongoose.Schema): string[] =>
   schema.indexes().map(([fields]) => Object.keys(fields).sort().join(','))
 
 describe('Vendor model', () => {
-  it('requires company name, mobile number, country, a category, and audit users', async () => {
+  it('requires company name, a category, and audit users', async () => {
     const error = await validationError(new Vendor({}))
 
     assert.ok(error.errors.companyName)
-    assert.ok(error.errors.mobileNumber)
-    assert.ok(error.errors.country)
+    assert.equal(error.errors.mobileNumber, undefined)
+    assert.equal(error.errors.country, undefined)
     assert.ok(error.errors.categoryIds)
     assert.ok(error.errors.createdBy)
     assert.ok(error.errors.updatedBy)
+  })
+
+  it('keeps several legacy phone numbers in the original text', async () => {
+    const mobileNumber = '0091-9876543210 / +44 20 7946 0958'
+    const vendor = new Vendor({ ...validVendor, mobileNumber, country: undefined })
+
+    await vendor.validate()
+
+    assert.equal(vendor.mobileNumber, mobileNumber)
+    assert.equal(vendor.country, undefined)
   })
 
   it('accepts optional contact details and defaults status to active', async () => {

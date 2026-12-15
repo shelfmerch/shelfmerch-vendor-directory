@@ -5,6 +5,7 @@ import {
   uploadQueuedDocuments,
   type QueuedDocument,
 } from '@/lib/document-files'
+import { useAuth } from '@/hooks/useAuth'
 import { notify } from '@/lib/feedback'
 import { SearchableSelect } from '@/components/vendors/SearchableSelect'
 import { MultiCheckSelect } from '@/components/vendors/MultiCheckSelect'
@@ -23,6 +24,7 @@ import { ApiError } from '@/services/api'
 import { createVendor, updateVendor } from '@/services/vendors'
 import { documentTypeLabels, documentTypes, type DocumentType } from '@/types/document'
 import type { DuplicateWarning, Vendor, VendorCategory } from '@/types/vendor'
+import { ChevronDown } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 
@@ -37,12 +39,23 @@ type Props = {
 
 export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
   const navigate = useNavigate()
+  const { employee } = useAuth()
+  const isAdmin = employee?.role === 'admin'
   const saving = useRef(false)
   const [values, setValues] = useState<VendorFormValues>(() =>
     vendor ? valuesFromVendor(vendor) : emptyVendorForm(),
   )
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
+  const [additionalOpen, setAdditionalOpen] = useState(
+    () => Boolean(vendor?.alternateContactPerson || vendor?.alternateMobileNumber),
+  )
+  const [communicationOpen, setCommunicationOpen] = useState(
+    () => Boolean(vendor?.groupName || vendor?.groupLink),
+  )
+  const [bankOpen, setBankOpen] = useState(
+    () => Boolean(vendor?.bankDetails || vendor?.bankDetailsState === 'locked'),
+  )
   const [documents, setDocuments] = useState<QueuedDocument[]>([])
   const [documentError, setDocumentError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -99,7 +112,9 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
       return
     }
 
-    const payload = vendor ? updateVendorPayload(vendor, values) : createVendorPayload(values)
+    const payload = vendor
+      ? updateVendorPayload(vendor, values, isAdmin)
+      : createVendorPayload(values, isAdmin)
 
     if (vendor && Object.keys(payload).length === 0 && documents.length === 0) {
       notify('No changes to save.', 'info')
@@ -171,7 +186,7 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
           <h2>Company information</h2>
         </header>
         <div className="grid gap-4 p-5 sm:grid-cols-2">
-          <Field label="Vendor / Company Name" htmlFor="vendor-name" required error={errors.companyName}>
+          <Field label="Company Name" htmlFor="vendor-name" required error={errors.companyName}>
             <input
               id="vendor-name"
               value={values.companyName}
@@ -181,26 +196,13 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
               required
             />
           </Field>
-          <Field label="Product Categories" htmlFor="vendor-categories" required error={errors.categoryIds || categoryError}>
-            <div className="mt-1.5">
-              <MultiCheckSelect
-                id="vendor-categories"
-                values={values.categoryIds}
-                options={categoryOptions}
-                placeholder="Select categories"
-                invalid={Boolean(errors.categoryIds)}
-                onChange={(categoryIds) => setField('categoryIds', categoryIds)}
-              />
-            </div>
-          </Field>
-          <Field label="MOQ" htmlFor="vendor-moq" error={errors.moq} className="sm:col-span-2">
+          <Field label="GST / Tax Registration Number" htmlFor="vendor-tax" error={errors.taxRegistrationNumber}>
             <input
-              id="vendor-moq"
-              value={values.moq}
-              onChange={(event) => setField('moq', event.target.value)}
-              placeholder="50 pieces"
+              id="vendor-tax"
+              value={values.taxRegistrationNumber}
+              onChange={(event) => setField('taxRegistrationNumber', event.target.value)}
               className={fieldClass}
-              aria-invalid={Boolean(errors.moq)}
+              aria-invalid={Boolean(errors.taxRegistrationNumber)}
             />
           </Field>
         </div>
@@ -211,7 +213,7 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
           <h2>Contact information</h2>
         </header>
         <div className="grid gap-4 p-5 sm:grid-cols-2">
-          <Field label="Contact Person Name" htmlFor="vendor-contact" error={errors.contactPerson}>
+          <Field label="Contact Person / Owner" htmlFor="vendor-contact" error={errors.contactPerson}>
             <input
               id="vendor-contact"
               value={values.contactPerson}
@@ -219,17 +221,16 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
               className={fieldClass}
             />
           </Field>
-          <Field label="Mobile Number" htmlFor="vendor-mobile" required error={errors.mobileNumber}>
+          <Field label="Mobile Number" htmlFor="vendor-mobile" error={errors.mobileNumber}>
             <input
               id="vendor-mobile"
               value={values.mobileNumber}
               onChange={(event) => setField('mobileNumber', event.target.value)}
-              placeholder="+1 202 555 0199"
+              placeholder="+1 202 555 0199, +44 20 7946 0958"
               inputMode="tel"
               autoComplete="tel"
               className={fieldClass}
               aria-invalid={Boolean(errors.mobileNumber)}
-              required
             />
           </Field>
           <Field label="WhatsApp Number" htmlFor="vendor-whatsapp" error={errors.whatsappNumber}>
@@ -272,13 +273,14 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
           <h2>Location</h2>
         </header>
         <div className="grid gap-4 p-5 sm:grid-cols-2">
-          <Field label="Country" htmlFor="vendor-country" required error={errors.country}>
+          <Field label="Country" htmlFor="vendor-country" error={errors.country}>
             <div className="mt-1.5">
               <SearchableSelect
                 id="vendor-country"
                 value={values.country}
                 options={countries}
                 placeholder="Select a country"
+                emptyLabel="No country"
                 invalid={Boolean(errors.country)}
                 onChange={(country) => setField('country', country)}
               />
@@ -310,6 +312,136 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
           </Field>
         </div>
       </section>
+
+      <section className="panel">
+        <header>
+          <h2>Product information</h2>
+        </header>
+        <div className="grid gap-4 p-5 sm:grid-cols-2">
+          <Field label="Product Categories" htmlFor="vendor-categories" required error={errors.categoryIds || categoryError} className="sm:col-span-2">
+            <div className="mt-1.5">
+              <MultiCheckSelect
+                id="vendor-categories"
+                values={values.categoryIds}
+                options={categoryOptions}
+                placeholder="Select categories"
+                invalid={Boolean(errors.categoryIds)}
+                onChange={(categoryIds) => setField('categoryIds', categoryIds)}
+              />
+            </div>
+          </Field>
+          <Field label="Products Offered" htmlFor="vendor-products" error={errors.productsOffered} className="sm:col-span-2">
+            <textarea
+              id="vendor-products"
+              value={values.productsOffered}
+              onChange={(event) => setField('productsOffered', event.target.value)}
+              placeholder="T-shirts, hoodies, caps, customized apparel..."
+              className={`${fieldClass} min-h-20 py-2`}
+              aria-invalid={Boolean(errors.productsOffered)}
+            />
+          </Field>
+          <Field label="Product / Catalog Link" htmlFor="vendor-product-link" error={errors.productLink}>
+            <input
+              id="vendor-product-link"
+              value={values.productLink}
+              onChange={(event) => setField('productLink', event.target.value)}
+              placeholder="https://"
+              className={fieldClass}
+              aria-invalid={Boolean(errors.productLink)}
+            />
+          </Field>
+          <Field label="MOQ" htmlFor="vendor-moq" error={errors.moq}>
+            <input
+              id="vendor-moq"
+              value={values.moq}
+              onChange={(event) => setField('moq', event.target.value)}
+              placeholder="50 pieces"
+              className={fieldClass}
+              aria-invalid={Boolean(errors.moq)}
+            />
+          </Field>
+        </div>
+      </section>
+
+      <Fold
+        title="Additional Contact"
+        open={additionalOpen || Boolean(errors.alternateContactPerson || errors.alternateMobileNumber)}
+        onToggle={() => setAdditionalOpen((open) => !open)}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Alternative Contact Person" htmlFor="vendor-alt-contact" error={errors.alternateContactPerson}>
+            <input
+              id="vendor-alt-contact"
+              value={values.alternateContactPerson}
+              onChange={(event) => setField('alternateContactPerson', event.target.value)}
+              className={fieldClass}
+            />
+          </Field>
+          <Field label="Alternative Mobile Number" htmlFor="vendor-alt-mobile" error={errors.alternateMobileNumber}>
+            <input
+              id="vendor-alt-mobile"
+              value={values.alternateMobileNumber}
+              onChange={(event) => setField('alternateMobileNumber', event.target.value)}
+              className={fieldClass}
+              aria-invalid={Boolean(errors.alternateMobileNumber)}
+            />
+          </Field>
+        </div>
+      </Fold>
+
+      <Fold
+        title="Communication Details"
+        open={communicationOpen || Boolean(errors.groupName || errors.groupLink)}
+        onToggle={() => setCommunicationOpen((open) => !open)}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Group Name" htmlFor="vendor-group-name" error={errors.groupName}>
+            <input
+              id="vendor-group-name"
+              value={values.groupName}
+              onChange={(event) => setField('groupName', event.target.value)}
+              className={fieldClass}
+            />
+          </Field>
+          <Field label="Group Link" htmlFor="vendor-group-link" error={errors.groupLink}>
+            <input
+              id="vendor-group-link"
+              value={values.groupLink}
+              onChange={(event) => setField('groupLink', event.target.value)}
+              placeholder="https://chat.whatsapp.com/..."
+              className={fieldClass}
+              aria-invalid={Boolean(errors.groupLink)}
+            />
+          </Field>
+        </div>
+      </Fold>
+
+      {isAdmin ? (
+        <Fold
+          title="Bank Details"
+          open={bankOpen || Boolean(errors.bankDetails)}
+          onToggle={() => setBankOpen((open) => !open)}
+        >
+          <p className="mb-3 text-sm text-neutral-500">
+            Financial information is restricted to administrators.
+          </p>
+          {vendor?.bankDetailsState === 'locked' ? (
+            <p className="text-sm text-neutral-600">
+              Bank details are stored. Add the encryption key before viewing or changing them.
+            </p>
+          ) : (
+            <Field label="Bank Details" htmlFor="vendor-bank" error={errors.bankDetails}>
+              <textarea
+                id="vendor-bank"
+                value={values.bankDetails}
+                onChange={(event) => setField('bankDetails', event.target.value)}
+                className={`${fieldClass} min-h-24 py-2`}
+                aria-invalid={Boolean(errors.bankDetails)}
+              />
+            </Field>
+          )}
+        </Fold>
+      ) : null}
 
       <section className="panel">
         <header>
@@ -391,6 +523,30 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
         </Button>
       </div>
     </form>
+  )
+}
+
+function Fold({
+  title,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string
+  open: boolean
+  onToggle: () => void
+  children: ReactNode
+}) {
+  return (
+    <section className="panel">
+      <header>
+        <button type="button" className="flex w-full items-center justify-between gap-3 text-left" onClick={onToggle} aria-expanded={open}>
+          <h2>{title}</h2>
+          <ChevronDown size={16} className={open ? 'rotate-180' : undefined} />
+        </button>
+      </header>
+      {open ? <div className="px-5 py-4">{children}</div> : null}
+    </section>
   )
 }
 

@@ -13,3 +13,6 @@ export const redactSensitive = (value: string): string =>
       /(AWS_(?:SECRET_ACCESS_KEY|ACCESS_KEY_ID|SESSION_TOKEN))\s*[:=]\s*\S+/gi,
       '$1=[redacted]',
     )
+    .replace(/BANK_DETAILS_KEY\s*[:=]\s*\S+/gi, 'BANK_DETAILS_KEY=[redacted]')
+    .replace(/("bankDetails"\s*:\s*")(?:\\.|[^"\\])*/gi, '$1[redacted]')
+    .replace(/\bv1:[A-Za-z0-9+/]{8,}={0,2}:[A-Za-z0-9+/]{8,}={0,2}:[A-Za-z0-9+/]{8,}={0,2}/g, '[redacted-bank-details]')

@@ -100,6 +100,7 @@ export const envSchema = z
       emptyToUndefined,
       z.coerce.number().int().min(1).max(50).default(50),
     ),
+    BANK_DETAILS_KEY: optionalString,
   })
   .superRefine((value, context) => {
     if (value.NODE_ENV === 'production' && !value.MONGODB_URI) {
@@ -160,6 +161,22 @@ export const envSchema = z
         path: ['AWS_SESSION_TOKEN'],
         message: 'AWS_SESSION_TOKEN requires access key credentials',
       })
+    }
+
+    if (value.BANK_DETAILS_KEY) {
+      const key = Buffer.from(value.BANK_DETAILS_KEY, 'base64')
+      const reused =
+        value.BANK_DETAILS_KEY === value.JWT_ACCESS_SECRET ||
+        value.BANK_DETAILS_KEY === value.JWT_REFRESH_SECRET ||
+        value.BANK_DETAILS_KEY === value.JWT_SECRET
+
+      if (key.length !== 32 || reused) {
+        context.addIssue({
+          code: 'custom',
+          path: ['BANK_DETAILS_KEY'],
+          message: 'Must be a 32-byte key encoded in base64, and must not reuse a JWT secret',
+        })
+      }
     }
 
     if (!value.MONGODB_URI) {

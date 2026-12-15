@@ -1,16 +1,49 @@
 import { z } from 'zod'
-import { isEmailAddress, isInternationalPhoneNumber } from '../../utils/normalize.js'
+import { isEmailAddress, isPhoneList } from '../../utils/normalize.js'
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id')
 
 const requiredText = (max: number) => z.string().trim().min(1).max(max)
 
-const phone = z
+const phoneList = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine(
+      (value) => isPhoneList(value, max),
+      'Enter one or more international phone numbers, separated by commas',
+    )
+
+const hasVisibleCharacter = (value: string): boolean => /\p{L}|\p{N}/u.test(value)
+
+const hasControlCharacter = (value: string): boolean =>
+  [...value].some((character) => character.charCodeAt(0) <= 31)
+
+const taxRegistrationNumber = z
   .string()
   .trim()
-  .min(7)
-  .max(40)
-  .refine(isInternationalPhoneNumber, 'Enter a valid international phone number')
+  .min(1)
+  .max(100)
+  .refine(
+    (value) => hasVisibleCharacter(value) && !hasControlCharacter(value),
+    'Enter the tax registration number',
+  )
+
+const safeUrl = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .refine((value) => {
+      try {
+        const url = new URL(value)
+        return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname.length > 0
+      } catch {
+        return false
+      }
+    }, 'Enter an http or https link')
 
 const email = z
   .string()
@@ -20,7 +53,7 @@ const email = z
 
 const clearableText = (max: number) => z.union([requiredText(max), z.literal(''), z.null()])
 
-const clearablePhone = z.union([phone, z.literal(''), z.null()])
+const clearablePhone = (max: number) => z.union([phoneList(max), z.literal(''), z.null()])
 
 const clearableEmail = z.union([email, z.literal(''), z.null()])
 
@@ -60,35 +93,39 @@ const categoryIdQuery = z.preprocess((value) => {
   return ids.length > 0 ? [...new Set(ids)] : undefined
 }, z.array(objectId).min(1).optional())
 
+const vendorFields = {
+  companyName: requiredText(200),
+  taxRegistrationNumber: z.union([taxRegistrationNumber, z.literal(''), z.null()]).optional(),
+  contactPerson: clearableText(200).optional(),
+  mobileNumber: clearablePhone(200).optional(),
+  whatsappNumber: clearablePhone(200).optional(),
+  email: clearableEmail.optional(),
+  alternateContactPerson: clearableText(150).optional(),
+  alternateMobileNumber: clearablePhone(50).optional(),
+  country: clearableText(100).optional(),
+  state: clearableText(100).optional(),
+  city: clearableText(100).optional(),
+  address: clearableText(500).optional(),
+  productsOffered: clearableText(2000).optional(),
+  productLink: z.union([safeUrl(2048), z.literal(''), z.null()]).optional(),
+  categoryIds,
+  moq: clearableText(200).optional(),
+  groupName: clearableText(200).optional(),
+  groupLink: z.union([safeUrl(2048), z.literal(''), z.null()]).optional(),
+  bankDetails: clearableText(2000).optional(),
+}
+
 export const createVendorSchema = z
   .object({
-    companyName: requiredText(200),
-    contactPerson: clearableText(200).optional(),
-    mobileNumber: phone,
-    whatsappNumber: clearablePhone.optional(),
-    email: clearableEmail.optional(),
-    country: requiredText(100),
-    state: clearableText(100).optional(),
-    city: clearableText(100).optional(),
-    address: clearableText(500).optional(),
-    categoryIds,
-    moq: clearableText(200).optional(),
+    ...vendorFields,
   })
   .strict()
 
 export const updateVendorSchema = z
   .object({
+    ...vendorFields,
     companyName: requiredText(200).optional(),
-    contactPerson: clearableText(200).optional(),
-    mobileNumber: phone.optional(),
-    whatsappNumber: clearablePhone.optional(),
-    email: clearableEmail.optional(),
-    country: requiredText(100).optional(),
-    state: clearableText(100).optional(),
-    city: clearableText(100).optional(),
-    address: clearableText(500).optional(),
     categoryIds: categoryIds.optional(),
-    moq: clearableText(200).optional(),
   })
   .strict()
 
