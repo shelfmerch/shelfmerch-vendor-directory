@@ -1,7 +1,7 @@
 import cors from 'cors'
 import type { Express } from 'express'
 import express from 'express'
-import rateLimit from 'express-rate-limit'
+import { rateLimit } from 'express-rate-limit'
 import helmet from 'helmet'
 import { env } from '../config/env.js'
 

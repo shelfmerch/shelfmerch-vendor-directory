@@ -167,9 +167,17 @@ Phase 1 — Project foundation:
 
 Phase 1 does not include authentication, database models, vendor CRUD, S3 uploads, or full application screens.
 
+Phase 2 — Database foundation:
+
+- Connect to MongoDB with Mongoose.
+- Define the vendor, user, category, and document collections, including indexes.
+- Add an idempotent development category seed.
+- Keep `GET /api/v1/health` as a liveness check and add `GET /api/v1/ready` for database readiness.
+
+Phase 2 does not include authentication, vendor or category APIs, or S3 uploads.
+
 Later phases, not started:
 
-- MongoDB connection and collection models.
 - Employee authentication.
 - Category management.
 - Vendor create, view, edit, search, and filter.
