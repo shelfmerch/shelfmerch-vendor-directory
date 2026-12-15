@@ -10,6 +10,9 @@ import jwt from 'jsonwebtoken'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../src/app.js'
+import { disableOutboundMail } from '../src/modules/email/mailer.js'
+
+disableOutboundMail()
 import { parseEnv } from '../src/config/env-schema.js'
 import { env } from '../src/config/env.js'
 import { ensureDevelopmentSecrets, isWeakSecret } from '../src/config/secrets.js'

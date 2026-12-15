@@ -69,6 +69,28 @@ export const envSchema = z
       return value
     }, z.boolean().optional()),
     FRONTEND_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
+    APP_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
+    EMAIL_SERVICE: z.preprocess(emptyToUndefined, z.string().min(1).default('gmail')),
+    EMAIL_USER: optionalString,
+    EMAIL_PASSWORD: optionalString,
+    EMAIL_FROM: optionalString,
+    EMAIL_HOST: optionalString,
+    EMAIL_PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).optional()),
+    EMAIL_SECURE: z.preprocess((value) => {
+      if (value === undefined || value === '') {
+        return undefined
+      }
+
+      if (value === true || value === 'true') {
+        return true
+      }
+
+      if (value === false || value === 'false') {
+        return false
+      }
+
+      return value
+    }, z.boolean().optional()),
     AWS_REGION: optionalString,
     AWS_S3_BUCKET: optionalString,
     AWS_ACCESS_KEY_ID: optionalString,
@@ -111,6 +133,14 @@ export const envSchema = z
       })
     }
 
+    if (Boolean(value.EMAIL_USER) !== Boolean(value.EMAIL_PASSWORD)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['EMAIL_USER'],
+        message: 'EMAIL_USER and EMAIL_PASSWORD must both be set',
+      })
+    }
+
     if (!value.MONGODB_URI) {
       return
     }
@@ -139,6 +169,8 @@ export const parseEnv = (source: NodeJS.ProcessEnv) => {
   return {
     ...parsed.data,
     frontendUrl: parsed.data.FRONTEND_URL ?? parsed.data.CLIENT_ORIGIN,
+    appUrl: parsed.data.APP_URL ?? parsed.data.FRONTEND_URL ?? parsed.data.CLIENT_ORIGIN,
     cookieSecure: parsed.data.COOKIE_SECURE ?? parsed.data.NODE_ENV === 'production',
+    emailSecure: parsed.data.EMAIL_SECURE ?? false,
   }
 }

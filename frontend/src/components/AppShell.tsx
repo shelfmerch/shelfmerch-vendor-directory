@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Outlet, useNavigate } from 'react-router'
+import { NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '@/hooks/useAuth'
 import type { EmployeeRole } from '@/types/auth'
 
@@ -39,6 +39,22 @@ export function AppShell() {
             </p>
             <h1 className="text-lg font-semibold tracking-tight">Vendor Directory</h1>
           </div>
+          <nav className="flex items-center gap-4 text-sm">
+            <NavLink
+              to="/vendors"
+              className={({ isActive }) => (isActive ? 'font-medium' : 'text-muted-foreground')}
+            >
+              Vendors
+            </NavLink>
+            {employee.role === 'admin' ? (
+              <NavLink
+                to="/employees"
+                className={({ isActive }) => (isActive ? 'font-medium' : 'text-muted-foreground')}
+              >
+                Employees
+              </NavLink>
+            ) : null}
+          </nav>
           <div className="relative">
             <button
               type="button"

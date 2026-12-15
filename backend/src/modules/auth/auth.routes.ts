@@ -2,8 +2,9 @@ import { Router } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { env } from '../../config/env.js'
 import { authenticate } from '../../middleware/authenticate.js'
+import { mailIsConfigured } from '../email/mailer.js'
+import { acceptInvitation, deliverPasswordReset, validateInvitation } from '../users/employees.service.js'
 import {
-  issuePasswordReset,
   loginEmployee,
   passwordResetResponseMessage,
   resetEmployeePassword,
@@ -78,13 +79,49 @@ authRouter.post('/refresh', async (req, res) => {
   })
 })
 
-authRouter.post('/forgot-password', async (req, res) => {
-  const body = forgotPasswordSchema.parse(req.body)
-  await issuePasswordReset(body.email)
+authRouter.get('/email-status', (_req, res) => {
+  res.json({ success: true, data: { configured: mailIsConfigured() } })
+})
+
+authRouter.get('/invitations/validate', async (req, res) => {
+  const token = typeof req.query.token === 'string' ? req.query.token : undefined
+  const data = await validateInvitation(token)
+  res.json({ success: true, data })
+})
+
+const acceptRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({
+      success: false,
+      message: 'Too many attempts. Please try again later.',
+    })
+  },
+})
+
+authRouter.post('/invitations/accept', acceptRateLimit, async (req, res) => {
+  const data = await acceptInvitation(req.body)
   res.json({
     success: true,
-    message: passwordResetResponseMessage,
-    data: { delivery: 'pending' },
+    message: 'Your account is ready. Sign in with your email and password.',
+    data: { email: data.email },
+  })
+})
+
+authRouter.post('/forgot-password', async (req, res) => {
+  const body = forgotPasswordSchema.parse(req.body)
+  await deliverPasswordReset(body.email)
+  const configured = mailIsConfigured()
+
+  res.json({
+    success: true,
+    message: configured
+      ? 'If an account exists for that email, password reset instructions have been sent.'
+      : passwordResetResponseMessage,
+    data: { delivery: configured ? 'sent' : 'pending' },
   })
 })
 

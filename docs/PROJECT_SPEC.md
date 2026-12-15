@@ -97,6 +97,7 @@ Do not modify any existing ShelfMerch application outside this repository. Do no
 - `documents`
 - `sessions` — hashed refresh tokens, expiry, and revocation for employee sign-in
 - `password_reset_tokens` — hashed single-use password reset tokens and their expiry
+- `employee_invitations` — pending invitations with hashed tokens, role, inviter, expiry, acceptance, and revocation
 
 ## Vendor information
 
@@ -153,7 +154,8 @@ Do not add website, product subcategory, or notes fields.
 - State-changing requests require a double-submit CSRF token.
 - Passwords are hashed with Argon2id. Refresh and reset tokens are stored only as SHA-256 hashes.
 - The first administrator is created with `npm run create-admin --prefix backend`. There is no public registration.
-- Password reset email delivery is pending. The login page does not offer a reset link until delivery exists.
+- Later employees are invited by an administrator. They set their own password from a single-use link. Accounts are not created until that invitation is accepted, and invitees cannot sign in before then.
+- Invitation and password-reset email uses this application's own Nodemailer transport and `APP_URL`. It does not depend on another ShelfMerch mailer.
 - Vendor catalogs and documents will be stored in private AWS S3 buckets.
 - Basic API security includes secure headers, a restricted browser origin, a JSON body size limit, and rate limiting.
 
@@ -182,7 +184,7 @@ Phase 2 — Database foundation:
 
 Phase 2 does not include authentication, vendor or category APIs, or S3 uploads.
 
-Phase 3 — Employee authentication:
+Phase 3A — Employee authentication:
 
 - Email and password login for active employees, with generic failures for unknown, wrong, or inactive credentials.
 - HTTP-only access and refresh cookies, refresh rotation, logout, and `GET /api/v1/auth/me`.
@@ -190,10 +192,18 @@ Phase 3 — Employee authentication:
 - A manual command for the first administrator. No public registration and no vendor login.
 - Login page, authenticated shell, and a placeholder at `/vendors`.
 
-Phase 3 does not include vendor CRUD, category management APIs, employee administration screens, or S3 uploads.
+Phase 3B — Employee management and invitation-based onboarding:
+
+- Administrator-only employee list, invite, resend, revoke, edit, and activate or deactivate.
+- A separate `employee_invitations` collection. Tokens are random, stored as hashes, and expire after 48 hours.
+- Public invitation validation and password creation at `/accept-invitation`. Acceptance does not sign the employee in.
+- Password reset email through the same mailer, with `/forgot-password` and `/reset-password`.
+- The last active administrator cannot be removed, and an administrator cannot remove their own access.
+
+Phase 3 does not include vendor CRUD, category management APIs, or S3 uploads. All employees see the same vendor data. `createdBy` and `updatedBy` record accountability and do not isolate records.
 
 Later phases, not started:
 
-- Category management.
 - Vendor create, view, edit, search, and filter.
+- Category management.
 - Private catalog and document upload, preview, and download.

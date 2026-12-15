@@ -6,3 +6,4 @@ export const redactSensitive = (value: string): string =>
       /(password(?:hash)?|token|secret|authorization|cookie)\s*[:=]\s*\S+/gi,
       '$1=[redacted]',
     )
+    .replace(/([?&]token=)[^&\s]+/gi, '$1[redacted]')

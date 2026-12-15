@@ -2,7 +2,7 @@
 
 Internal application for ShelfMerch employees to keep vendor contacts, order minimums, categories, catalogs, and price lists in one place.
 
-Phase 3 adds employee authentication. Vendor management and document uploads are not implemented yet.
+Phase 3 adds employee authentication and invitation-based onboarding. Vendor management and document uploads are not implemented yet.
 
 ## Applications
 
@@ -51,6 +51,8 @@ The API starts without a `.env` file. `PORT` defaults to `4000` and `CLIENT_ORIG
 The development placeholder is `mongodb://127.0.0.1:27017/shelfmerch_vendors_dev`. Do not point it at an existing ShelfMerch production or staging database. Do not commit real credentials.
 
 Leave `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` blank in development. The API generates two different local secrets and appends them to `backend/.env` without printing them or changing `MONGODB_URI`. Production refuses to start when either secret is missing, weak, or identical. Access tokens expire after 15 minutes and refresh tokens after 7 days unless those durations are changed. Set `COOKIE_SECURE=true` behind HTTPS. `FRONTEND_URL` is the browser origin allowed by CORS; it defaults to `CLIENT_ORIGIN`.
+
+Invitation and password-reset links use `APP_URL`, which defaults to `FRONTEND_URL`. Email is sent with Nodemailer. Set `EMAIL_SERVICE=gmail`, `EMAIL_USER`, `EMAIL_PASSWORD`, and `EMAIL_FROM` to use Gmail SMTP. Optional `EMAIL_HOST`, `EMAIL_PORT`, and `EMAIL_SECURE` override the service defaults. The examples contain placeholders only. The API never logs mailbox credentials, invitation links, or reset tokens. If those mailbox values are missing, employee invitations are refused and the login page hides the password-reset link.
 
 ## Scripts
 
@@ -122,14 +124,30 @@ Employees sign in with email and password. There is no public registration and n
 | `POST` | `/api/v1/auth/logout`          | Revoke the refresh session and clear cookies                      |
 | `GET`  | `/api/v1/auth/me`              | Return the signed-in employee, or `401`                           |
 | `POST` | `/api/v1/auth/refresh`         | Rotate the refresh session and issue a new access token           |
-| `POST` | `/api/v1/auth/forgot-password` | Accept a reset request without revealing whether the email exists |
-| `POST` | `/api/v1/auth/reset-password`  | Consume a single-use reset token                                  |
+| `GET`  | `/api/v1/auth/email-status`    | Report whether outbound email is configured, without mailbox details |
+| `POST` | `/api/v1/auth/forgot-password` | Accept a reset request without revealing whether the email exists    |
+| `POST` | `/api/v1/auth/reset-password`  | Consume a single-use reset token                                     |
+| `GET`  | `/api/v1/auth/invitations/validate` | Check an invitation token before password creation               |
+| `POST` | `/api/v1/auth/invitations/accept`   | Create the employee account from a valid invitation             |
 
-Login is limited to 20 attempts per 15 minutes. Unknown emails, wrong passwords, and inactive accounts all return `401` with `Invalid email or password`. Admin-only permissions return `403`.
+Login is limited to 20 attempts per 15 minutes. Unknown emails, wrong passwords, inactive accounts, and people who have only been invited all return `401` with `Invalid email or password`. Admin-only permissions return `403`.
 
-Password reset tokens are hashed, expire after 30 minutes, and can be used once. A successful reset revokes existing sessions. Email delivery is not configured, so the API reports reset delivery as `pending` and the login page does not show a reset link.
+Password reset tokens are hashed, expire after 30 minutes, and can be used once. A successful reset revokes existing sessions. When email is configured, the login page links to `/forgot-password`. A reset request then uses one generic response whether or not that email has an account. When email is not configured, every request reports delivery as `pending` and does not reveal whether the account exists. If sending fails, the public response stays the same as a request for an unknown address. The API records that the message was not sent without including the address or reset link.
 
-Refresh sessions are stored in `sessions` (`userId`, SHA-256 `tokenHash`, `expiresAt`, `revokedAt`). Reset tokens are stored in `password_reset_tokens` (`userId`, SHA-256 `tokenHash`, `expiresAt`, `usedAt`). Neither collection stores raw tokens.
+Administrators manage access at `/employees`:
+
+| Method  | Path                                      | Purpose                                      |
+| ------- | ----------------------------------------- | -------------------------------------------- |
+| `GET`   | `/api/v1/users`                           | List accounts and outstanding invitations    |
+| `POST`  | `/api/v1/users/invite`                    | Invite an employee and send the email        |
+| `POST`  | `/api/v1/users/invitations/:id/resend`    | Replace the token, refresh expiry, and resend |
+| `POST`  | `/api/v1/users/invitations/:id/revoke`    | Revoke a pending invitation                  |
+| `PATCH` | `/api/v1/users/:id`                       | Update an employee's name or role            |
+| `PATCH` | `/api/v1/users/:id/status`                | Activate or deactivate an existing account   |
+
+Employees cannot call these routes. An administrator cannot remove their own access, and the last active administrator cannot be demoted or deactivated.
+
+Refresh sessions are stored in `sessions` (`userId`, SHA-256 `tokenHash`, `expiresAt`, `revokedAt`). Reset tokens are stored in `password_reset_tokens` (`userId`, SHA-256 `tokenHash`, `expiresAt`, `usedAt`). Pending invitations are stored in `employee_invitations` (`name`, `email`, `role`, SHA-256 `tokenHash`, `invitedBy`, `expiresAt`, `acceptedAt`, `revokedAt`). Invitations expire after 48 hours. Only one outstanding invitation is allowed per email. Raw tokens are never stored. Accepting an invitation creates the user with the name, email, and role from that invitation, then marks it used. The new employee is not signed in automatically.
 
 ### First administrator
 
