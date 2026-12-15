@@ -1,0 +1,114 @@
+import { Check, ChevronDown } from 'lucide-react'
+import { Popover } from 'radix-ui'
+import { useMemo, useRef, useState } from 'react'
+
+type Props = {
+  id?: string
+  value: string
+  options: readonly string[]
+  placeholder: string
+  emptyLabel?: string
+  onChange: (value: string) => void
+  disabled?: boolean
+  invalid?: boolean
+}
+
+export function SearchableSelect({
+  id,
+  value,
+  options,
+  placeholder,
+  emptyLabel,
+  onChange,
+  disabled,
+  invalid,
+}: Props) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    return options.filter((option) => option.toLowerCase().includes(needle))
+  }, [options, query])
+
+  const choose = (next: string) => {
+    onChange(next)
+    setOpen(false)
+    setQuery('')
+  }
+
+  return (
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (!next) setQuery('')
+      }}
+    >
+      <Popover.Trigger
+        id={id}
+        type="button"
+        disabled={disabled}
+        aria-invalid={invalid || undefined}
+        className="directory-control flex w-full items-center justify-between gap-3 px-3 text-left disabled:opacity-60"
+      >
+        <span className={value ? 'truncate' : 'truncate text-neutral-500'}>{value || placeholder}</span>
+        <ChevronDown size={16} className="shrink-0 text-neutral-500" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          sideOffset={5}
+          collisionPadding={10}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            searchRef.current?.focus()
+          }}
+          className="z-50 flex max-h-80 w-[var(--radix-popover-trigger-width)] flex-col overflow-hidden rounded-lg border bg-white p-1 text-sm shadow-[0_4px_16px_#00000012]"
+        >
+          <input
+            ref={searchRef}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                const first = filtered[0]
+                if (first) choose(first)
+              }
+            }}
+            placeholder="Search"
+            aria-label={placeholder}
+            className="mx-1 mt-1 mb-1 h-9 rounded-md border px-2"
+          />
+          <div className="overflow-y-auto">
+            {emptyLabel ? (
+              <button
+                type="button"
+                className="flex min-h-9 w-full items-center justify-between rounded-md px-2 text-left hover:bg-neutral-100"
+                onClick={() => choose('')}
+              >
+                {emptyLabel}
+                {value === '' ? <Check size={15} /> : null}
+              </button>
+            ) : null}
+            {filtered.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className="flex min-h-9 w-full items-center justify-between gap-3 rounded-md px-2 text-left hover:bg-neutral-100"
+                onClick={() => choose(option)}
+              >
+                <span className="truncate">{option}</span>
+                {option === value ? <Check size={15} className="shrink-0" /> : null}
+              </button>
+            ))}
+            {filtered.length === 0 ? (
+              <p className="px-2 py-3 text-neutral-500">No matches</p>
+            ) : null}
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  )
+}

@@ -1,97 +1,97 @@
+import { notify } from '@/lib/feedback'
 import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router'
+import { ChartNoAxesColumn, LoaderCircle, LogOut, Store, Tags, Users } from 'lucide-react'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '@/hooks/useAuth'
-import type { EmployeeRole } from '@/types/auth'
-
-const roleLabel: Record<EmployeeRole, string> = {
-  admin: 'Admin',
-  employee: 'Employee',
-}
 
 export function AppShell() {
   const { employee, logout } = useAuth()
   const navigate = useNavigate()
-  const [menuOpen, setMenuOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
-
-  if (!employee) {
-    return null
-  }
+  if (!employee) return null
 
   const onLogout = async () => {
     setLoggingOut(true)
-
     try {
       await logout()
+      notify('Logged out')
       await navigate('/login', { replace: true })
+    } catch {
+      // The API reports the failure. Keep the current session open.
     } finally {
       setLoggingOut(false)
     }
   }
 
+  const initials = employee.name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase()
   return (
-    <div className="min-h-svh bg-background text-foreground">
-      <header className="border-b border-border bg-white">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <div>
-            <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
-              ShelfMerch
-            </p>
-            <h1 className="text-lg font-semibold tracking-tight">Vendor Directory</h1>
-          </div>
-          <nav className="flex items-center gap-4 text-sm">
-            <NavLink
-              to="/vendors"
-              className={({ isActive }) => (isActive ? 'font-medium' : 'text-muted-foreground')}
-            >
-              Vendors
+    <div className="workspace">
+      <aside className="rail">
+        <Link to="/dashboard" className="brand">
+          <img src="/shelfmerch.png" alt="ShelfMerch" width="146" />
+        </Link>
+        <nav aria-label="Main">
+          <p>Overview</p>
+          <NavLink to="/dashboard">
+            <ChartNoAxesColumn />
+            Dashboard
+          </NavLink>
+          <NavLink to="/vendors">
+            <Store />
+            Vendors
+          </NavLink>
+          {employee.role === 'admin' && (
+            <NavLink to="/categories">
+              <Tags />
+              Categories
             </NavLink>
-            {employee.role === 'admin' ? (
-              <NavLink
-                to="/employees"
-                className={({ isActive }) => (isActive ? 'font-medium' : 'text-muted-foreground')}
-              >
+          )}
+          {employee.role === 'admin' && (
+            <>
+              <p>Manage access</p>
+              <NavLink to="/employees">
+                <Users />
                 Employees
               </NavLink>
-            ) : null}
-          </nav>
-          <div className="relative">
-            <button
-              type="button"
-              className="rounded-lg border border-border bg-white px-3 py-2 text-left"
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              onClick={() => {
-                setMenuOpen((open) => !open)
-              }}
-            >
-              <span className="block text-sm font-medium">{employee.name}</span>
-              <span className="block text-xs text-muted-foreground">
-                {roleLabel[employee.role]}
-              </span>
-            </button>
-            {menuOpen ? (
-              <div
-                role="menu"
-                className="absolute right-0 z-10 mt-2 w-40 rounded-lg border border-border bg-white p-1 shadow-sm"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted"
-                  onClick={() => {
-                    void onLogout()
-                  }}
-                  disabled={loggingOut}
-                >
-                  {loggingOut ? 'Signing out' : 'Log out'}
-                </button>
-              </div>
-            ) : null}
+            </>
+          )}
+        </nav>
+        <div className="profile">
+          <span
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-neutral-200 text-[13px] font-semibold text-neutral-700"
+            title={employee.name}
+          >
+            {initials}
+          </span>
+          <div className="min-w-0 flex-1 max-[800px]:hidden">
+            <p className="truncate text-sm font-semibold" title={employee.name}>
+              {employee.name}
+            </p>
+            <p className="text-xs font-normal text-neutral-600 capitalize">{employee.role}</p>
           </div>
+          <button
+            type="button"
+            aria-label={loggingOut ? 'Signing out' : 'Log out'}
+            title="Log out"
+            className="grid size-9 shrink-0 place-items-center rounded-md text-base text-neutral-500 transition-colors hover:bg-neutral-200 hover:text-neutral-900 disabled:opacity-50 max-[800px]:size-11"
+            onClick={() => void onLogout()}
+            disabled={loggingOut}
+          >
+            {loggingOut ? (
+              <LoaderCircle className="motion-safe:animate-spin" />
+            ) : (
+              <LogOut aria-hidden="true" />
+            )}
+          </button>
         </div>
-      </header>
-      <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8">
+      </aside>
+      <main>
         <Outlet />
       </main>
     </div>

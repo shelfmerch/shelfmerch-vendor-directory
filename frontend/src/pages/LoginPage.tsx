@@ -1,10 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { notify } from '@/lib/feedback'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { CircleArrowRight, Eye, EyeOff } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { SessionScreen } from '@/components/SessionScreen'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/useAuth'
 import { ApiError } from '@/services/api'
+import './login.css'
 import { emailStatus } from '@/services/employees'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -33,7 +35,9 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const loginState = readLoginState(location.state)
-  const notice = loginState.notice ?? null
+  const sessionExpired = new URLSearchParams(location.search).get('session') === 'expired'
+  const notice =
+    loginState.notice ?? (sessionExpired ? 'Your session expired. Sign in again.' : null)
   const [email, setEmail] = useState(loginState.email ?? '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -42,6 +46,10 @@ export function LoginPage() {
   const [resetEnabled, setResetEnabled] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [entered, setEntered] = useState(false)
+
+  useEffect(() => {
+    if (notice) notify(notice, sessionExpired ? 'info' : 'success')
+  }, [notice, sessionExpired])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -81,34 +89,26 @@ export function LoginPage() {
     }
 
     return (
-      <main className="flex min-h-svh items-center justify-center bg-background px-5 py-12 text-foreground">
-        <div className="w-full max-w-md">
-          <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
-            ShelfMerch
+      <LoginLayout title="Vendor Directory">
+        {notice ? <p className="text-sm">{notice}</p> : null}
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          This browser is signed in as {employee.name}. Sign out of this browser to continue.
+          Sessions on other devices stay active.
+        </p>
+        {error ? (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {error}
           </p>
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Vendor Directory</h1>
-          <section className="mt-8 rounded-xl border border-border bg-white p-6 shadow-sm sm:p-8">
-            {notice ? <p className="text-sm">{notice}</p> : null}
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              This browser is signed in as {employee.name}. Sign out of this browser to continue.
-              Sessions on other devices stay active.
-            </p>
-            {error ? (
-              <p role="alert" className="mt-3 text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
-            <Button
-              type="button"
-              className="mt-6 h-11 w-full"
-              disabled={signingOut}
-              onClick={() => void continueToLogin()}
-            >
-              {signingOut ? 'Signing out' : 'Sign out and continue'}
-            </Button>
-          </section>
-        </div>
-      </main>
+        ) : null}
+        <Button
+          type="button"
+          className="mt-6 h-11 w-full"
+          busy={signingOut}
+          onClick={() => void continueToLogin()}
+        >
+          {signingOut ? 'Signing out' : 'Sign out and continue'}
+        </Button>
+      </LoginLayout>
     )
   }
 
@@ -121,16 +121,19 @@ export function LoginPage() {
     const trimmedEmail = email.trim()
 
     if (!trimmedEmail) {
+      notify('Enter your work email.', 'error')
       setError('Enter your work email.')
       return
     }
 
     if (!emailPattern.test(trimmedEmail)) {
+      notify('Enter a valid work email.', 'error')
       setError('Enter a valid work email.')
       return
     }
 
     if (!password) {
+      notify('Enter your password.', 'error')
       setError('Enter your password.')
       return
     }
@@ -140,8 +143,9 @@ export function LoginPage() {
 
     try {
       await login(trimmedEmail, password)
+      notify('Logged in')
       setEntered(true)
-      await navigate('/vendors', { replace: true })
+      await navigate('/dashboard', { replace: true })
     } catch (caught) {
       const message = caught instanceof ApiError ? caught.message : 'Unable to sign in right now.'
       setError(message)
@@ -151,85 +155,136 @@ export function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-background px-5 py-12 text-foreground">
-      <div className="w-full max-w-md">
-        <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">
-          ShelfMerch
+    <LoginLayout title="Welcome back">
+      {notice && (
+        <p role="status" className="mb-5 text-sm">
+          {notice}
         </p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Vendor Directory</h1>
-        <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-          All your vendors. In one place.
-        </p>
+      )}
+      <form onSubmit={onSubmit} noValidate>
+        <div className="login-field">
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            inputMode="email"
+            placeholder=" "
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            disabled={submitting}
+          />
+          <label htmlFor="email">Work email</label>
+        </div>
+        <div className="login-field mt-5">
+          <input
+            id="password"
+            name="password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            placeholder=" "
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            disabled={submitting}
+          />
+          <label htmlFor="password">Password</label>
+          <button
+            type="button"
+            className="absolute top-1/2 right-1 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-neutral-500 hover:text-black"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+            onClick={() => setShowPassword((current) => !current)}
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
+        {error && (
+          <p role="alert" className="mt-4 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Button
+          type="submit"
+          className="mt-6 h-11 w-full rounded-[10px] bg-[#1c1c1c] text-[15px] font-semibold"
+          busy={submitting}
+        >
+          {submitting ? 'Logging in...' : 'Log in'}
+        </Button>
+      </form>
+      {resetEnabled && (
+        <Link
+          to="/forgot-password"
+          className="mx-auto mt-4 block w-fit text-sm text-neutral-600 underline underline-offset-2 hover:text-black"
+        >
+          Forgot your password?
+        </Link>
+      )}
+    </LoginLayout>
+  )
+}
 
-        <section className="mt-8 rounded-xl border border-border bg-white p-6 shadow-sm sm:p-8">
-          <h2 className="text-xl font-semibold tracking-tight">Welcome back</h2>
-          {notice ? <p className="mt-3 text-sm">{notice}</p> : null}
-          <form className="mt-6 space-y-4" onSubmit={(event) => void onSubmit(event)} noValidate>
-            <div>
-              <label htmlFor="email" className="text-sm font-medium">
-                Work email
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="username"
-                inputMode="email"
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value)
-                }}
-                disabled={submitting}
-                className="mt-2 h-11 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/15"
-              />
+function LoginLayout({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <main className="login-layout">
+      <section className="grid place-items-center px-6 py-10">
+        <div className="w-full max-w-[380px]">
+          <img
+            src="/shelfmerch.png"
+            alt="ShelfMerch"
+            width="236"
+            className="mx-auto mb-12 max-w-[72%]"
+          />
+          <h1 className="mb-8 text-center text-3xl font-semibold tracking-[-0.04em] sm:text-[32px]">
+            {title}
+          </h1>
+          {children}
+          <footer className="mt-10 text-center text-xs leading-5 text-neutral-500">
+            <p>&copy; {new Date().getFullYear()} ShelfMerch. All rights reserved.</p>
+            <div className="mt-1 flex justify-center gap-3 underline-offset-2">
+              <a
+                className="underline hover:text-black"
+                href="https://shelfmerch.com/terms-of-conditions"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Terms of Service
+              </a>
+              <span aria-hidden="true">&middot;</span>
+              <a
+                className="underline hover:text-black"
+                href="https://shelfmerch.com/privacy-policy"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Privacy Policy
+              </a>
             </div>
-            <div>
-              <label htmlFor="password" className="text-sm font-medium">
-                Password
-              </label>
-              <div className="relative mt-2">
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(event) => {
-                    setPassword(event.target.value)
-                  }}
-                  disabled={submitting}
-                  className="h-11 w-full rounded-lg border border-border bg-white px-3 pr-11 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/15"
-                />
-                <button
-                  type="button"
-                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  aria-pressed={showPassword}
-                  onClick={() => {
-                    setShowPassword((current) => !current)
-                  }}
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-            {error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
-            {resetEnabled ? (
-              <Link to="/forgot-password" className="inline-block text-sm text-muted-foreground">
-                Forgot password
-              </Link>
-            ) : null}
-            <Button type="submit" className="h-11 w-full" disabled={submitting}>
-              {submitting ? 'Signing in' : 'Sign in'}
-            </Button>
-          </form>
-        </section>
-        <p className="mt-6 text-sm text-muted-foreground">Authorized ShelfMerch employees only.</p>
-      </div>
+          </footer>
+        </div>
+      </section>
+      <aside className="login-art">
+        <div className="directory-intro">
+          <h2>
+            All your vendors, <br />
+            in one place
+          </h2>
+          <p>Search the ShelfMerch directory by supplier name, category or location.</p>
+          <p>Open a vendor profile to find a contact person, phone number and email address.</p>
+          <p className="font-semibold">For ShelfMerch employees only.</p>
+          <button
+            type="button"
+            onClick={() =>
+              document
+                .querySelector<HTMLElement>(
+                  '.login-layout section input, .login-layout section button',
+                )
+                ?.focus()
+            }
+          >
+            Log in to get started <CircleArrowRight size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </aside>
     </main>
   )
 }

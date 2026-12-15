@@ -1,3 +1,7 @@
+import { notify } from '@/lib/feedback'
+import { DirectorySelect } from '@/components/ui/DirectorySelect'
+import { Dialog } from 'radix-ui'
+import { Plus, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
@@ -12,8 +16,7 @@ import {
 } from '@/services/employees'
 import type { DirectoryEntry, DirectoryRole, DirectoryStatus } from '@/types/directory'
 
-const fieldClass =
-  'mt-2 h-11 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/15'
+const fieldClass = 'directory-control mt-1.5 w-full px-3'
 
 const statusLabel: Record<DirectoryStatus, string> = {
   active: 'Active',
@@ -39,7 +42,6 @@ export function EmployeesPage() {
   const [items, setItems] = useState<DirectoryEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [role, setRole] = useState<DirectoryRole | ''>('')
   const [status, setStatus] = useState<DirectoryStatus | ''>('')
@@ -73,18 +75,19 @@ export function EmployeesPage() {
   }, [load])
 
   const run = async (action: () => Promise<string>) => {
+    if (pending) return
     setPending(true)
     setError(null)
-    setNotice(null)
 
     try {
-      setNotice(await action())
+      const result = await action()
+      notify(result)
       setInviteOpen(false)
       setEditing(null)
       setConfirm(null)
       await load()
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'The request could not be completed.')
+    } catch {
+      // Delivery can fail after the invitation has already been saved.
       await load()
     } finally {
       setPending(false)
@@ -93,161 +96,170 @@ export function EmployeesPage() {
 
   return (
     <section>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Employees</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Manage who can access your vendor directory.
-          </p>
-        </div>
-        <Button type="button" className="h-11" onClick={() => setInviteOpen(true)}>
-          Invite Employee
+      <header className="page-heading">
+        <h1>Employees</h1>
+        <Button type="button" className="h-9 rounded-md px-3" onClick={() => setInviteOpen(true)}>
+          <Plus /> Invite Employee
         </Button>
-      </div>
+      </header>
+      <div className="panel">
+        <header>
+          <h2>Directory access</h2>
+        </header>
+        <div className="filters">
+          <label className="relative">
+            <Search size={16} className="absolute left-3 top-3 text-muted-foreground" />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search name or email"
+              aria-label="Search employees"
+              className="w-full pl-9"
+            />
+          </label>
+          <DirectorySelect
+            label="Filter by role"
+            value={role}
+            options={{ '': 'All roles', ...roleLabel }}
+            onChange={setRole}
+          />
+          <DirectorySelect
+            label="Filter by status"
+            value={status}
+            options={{ '': 'All statuses', ...statusLabel }}
+            onChange={setStatus}
+          />
+        </div>
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        <input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search name or email"
-          aria-label="Search employees"
-          className="h-11 rounded-lg border border-border bg-white px-3 text-sm outline-none"
-        />
-        <select
-          aria-label="Filter by role"
-          value={role}
-          onChange={(event) => setRole(event.target.value as DirectoryRole | '')}
-          className="h-11 rounded-lg border border-border bg-white px-3 text-sm"
-        >
-          <option value="">All roles</option>
-          <option value="admin">Admin</option>
-          <option value="employee">Employee</option>
-        </select>
-        <select
-          aria-label="Filter by status"
-          value={status}
-          onChange={(event) => setStatus(event.target.value as DirectoryStatus | '')}
-          className="h-11 rounded-lg border border-border bg-white px-3 text-sm"
-        >
-          <option value="">All statuses</option>
-          <option value="active">Active</option>
-          <option value="invited">Invited</option>
-          <option value="expired">Expired</option>
-          <option value="inactive">Inactive</option>
-          <option value="revoked">Revoked</option>
-        </select>
-      </div>
+        {error ? (
+          <p role="alert" className="px-4 pb-3 text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
 
-      {notice ? <p className="mt-4 text-sm">{notice}</p> : null}
-      {error ? (
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-
-      <div className="mt-6 overflow-x-auto rounded-xl border border-border bg-white">
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="border-b border-border text-muted-foreground">
-            <tr>
-              <th className="px-4 py-3 font-medium">Name</th>
-              <th className="px-4 py-3 font-medium">Email address</th>
-              <th className="px-4 py-3 font-medium">Role</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Date</th>
-              <th className="px-4 py-3 font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
+        <div className="overflow-x-auto border-t">
+          <table className="w-full min-w-[720px] text-left text-sm">
+            <thead className="border-b border-border text-muted-foreground">
               <tr>
-                <td className="px-4 py-8 text-muted-foreground" colSpan={6}>
-                  Loading employees
-                </td>
+                <th className="px-4 py-3 font-medium">Name</th>
+                <th className="px-4 py-3 font-medium">Email address</th>
+                <th className="px-4 py-3 font-medium">Role</th>
+                <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Date</th>
+                <th className="px-4 py-3 font-medium">Actions</th>
               </tr>
-            ) : null}
-            {!loading && items.length === 0 ? (
-              <tr>
-                <td className="px-4 py-8 text-muted-foreground" colSpan={6}>
-                  No employees match these filters.
-                </td>
-              </tr>
-            ) : null}
-            {!loading
-              ? items.map((entry) => (
-                  <tr key={`${entry.kind}-${entry.id}`} className="border-b border-border last:border-0">
-                    <td className="px-4 py-3 font-medium">{entry.name}</td>
-                    <td className="px-4 py-3">{entry.email}</td>
-                    <td className="px-4 py-3">{roleLabel[entry.role]}</td>
-                    <td className="px-4 py-3">
-                      {statusLabel[entry.status]}
-                      {entry.delivery === 'failed' ? ' · Email not sent' : ''}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {new Date(entry.date).toLocaleDateString()}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-2">
-                        {entry.kind === 'account' ? (
-                          <>
-                            <TextButton onClick={() => setEditing(entry)}>Edit</TextButton>
-                            <TextButton
-                              onClick={() =>
-                                setConfirm({
-                                  title: entry.status === 'active' ? 'Deactivate employee' : 'Activate employee',
-                                  body:
-                                    entry.status === 'active'
-                                      ? `${entry.name} will no longer be able to sign in.`
-                                      : `${entry.name} will be able to sign in again.`,
-                                  confirmLabel: entry.status === 'active' ? 'Deactivate' : 'Activate',
-                                  action: async () => {
-                                    await updateEmployeeStatus(entry.id, entry.status !== 'active')
-                                    return entry.status === 'active'
-                                      ? 'Employee deactivated'
-                                      : 'Employee activated'
-                                  },
-                                })
-                              }
-                            >
-                              {entry.status === 'active' ? 'Deactivate' : 'Activate'}
-                            </TextButton>
-                          </>
-                        ) : null}
-                        {entry.kind === 'invitation' && entry.status !== 'revoked' ? (
-                          <>
-                            <TextButton
-                              onClick={() =>
-                                void run(async () => {
-                                  await resendInvitation(entry.id)
-                                  return 'Invitation sent'
-                                })
-                              }
-                            >
-                              Resend
-                            </TextButton>
-                            <TextButton
-                              onClick={() =>
-                                setConfirm({
-                                  title: 'Revoke invitation',
-                                  body: `${entry.email} will not be able to accept this invitation.`,
-                                  confirmLabel: 'Revoke',
-                                  action: async () => {
-                                    await revokeInvitation(entry.id)
-                                    return 'Invitation revoked'
-                                  },
-                                })
-                              }
-                            >
-                              Revoke
-                            </TextButton>
-                          </>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              : null}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td className="px-4 py-8 text-muted-foreground" colSpan={6}>
+                    Loading employees
+                  </td>
+                </tr>
+              ) : null}
+              {!loading && items.length === 0 ? (
+                <tr>
+                  <td className="px-4 py-8 text-muted-foreground" colSpan={6}>
+                    No employees match these filters.
+                  </td>
+                </tr>
+              ) : null}
+              {!loading
+                ? items.map((entry) => (
+                    <tr
+                      key={`${entry.kind}-${entry.id}`}
+                      className="border-b border-border last:border-0"
+                    >
+                      <td data-label="Name" className="px-4 py-3 font-medium">
+                        {entry.name}
+                      </td>
+                      <td data-label="Email" className="px-4 py-3">
+                        {entry.email}
+                      </td>
+                      <td data-label="Role" className="px-4 py-3">
+                        {roleLabel[entry.role]}
+                      </td>
+                      <td data-label="Status" className="px-4 py-3">
+                        <span className="state" data-status={entry.status}>
+                          {statusLabel[entry.status]}
+                        </span>
+                        {entry.delivery === 'failed' ? ' · Email not sent' : ''}
+                      </td>
+                      <td data-label="Date" className="px-4 py-3 text-muted-foreground">
+                        {new Date(entry.date).toLocaleDateString()}
+                      </td>
+                      <td data-label="Actions" className="px-4 py-3">
+                        <div className="flex gap-3">
+                          {entry.kind === 'account' ? (
+                            <>
+                              <TextButton onClick={() => setEditing(entry)}>Edit</TextButton>
+                              <TextButton
+                                onClick={() =>
+                                  setConfirm({
+                                    title:
+                                      entry.status === 'active'
+                                        ? 'Deactivate employee'
+                                        : 'Activate employee',
+                                    body:
+                                      entry.status === 'active'
+                                        ? `${entry.name} will no longer be able to sign in.`
+                                        : `${entry.name} will be able to sign in again.`,
+                                    confirmLabel:
+                                      entry.status === 'active' ? 'Deactivate' : 'Activate',
+                                    action: async () => {
+                                      await updateEmployeeStatus(
+                                        entry.id,
+                                        entry.status !== 'active',
+                                      )
+                                      return entry.status === 'active'
+                                        ? 'Employee deactivated'
+                                        : 'Employee activated'
+                                    },
+                                  })
+                                }
+                              >
+                                {entry.status === 'active' ? 'Deactivate' : 'Activate'}
+                              </TextButton>
+                            </>
+                          ) : null}
+                          {entry.kind === 'invitation' && entry.status !== 'revoked' ? (
+                            <>
+                              <TextButton
+                                disabled={pending}
+                                onClick={() =>
+                                  void run(async () => {
+                                    await resendInvitation(entry.id)
+                                    return 'Invitation sent'
+                                  })
+                                }
+                              >
+                                Resend
+                              </TextButton>
+                              <TextButton
+                                onClick={() =>
+                                  setConfirm({
+                                    title: 'Revoke invitation',
+                                    body: `${entry.email} will not be able to accept this invitation.`,
+                                    confirmLabel: 'Revoke',
+                                    action: async () => {
+                                      await revokeInvitation(entry.id)
+                                      return 'Invitation revoked'
+                                    },
+                                  })
+                                }
+                              >
+                                Revoke
+                              </TextButton>
+                            </>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                : null}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {inviteOpen ? (
@@ -302,9 +314,22 @@ export function EmployeesPage() {
   )
 }
 
-function TextButton({ children, onClick }: { children: string; onClick: () => void }) {
+function TextButton({
+  children,
+  onClick,
+  disabled,
+}: {
+  children: string
+  onClick: () => void
+  disabled?: boolean
+}) {
   return (
-    <button type="button" className="text-sm font-medium underline-offset-4 hover:underline" onClick={onClick}>
+    <button
+      type="button"
+      className="text-sm text-[#066ac9] font-medium underline-offset-4 hover:underline"
+      disabled={disabled}
+      onClick={onClick}
+    >
       {children}
     </button>
   )
@@ -329,53 +354,76 @@ function InviteDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/30 px-4 py-6 sm:items-center">
-      <form
-        role="dialog"
-        aria-labelledby="invite-title"
-        onSubmit={submit}
-        className="w-full max-w-md rounded-xl border border-border bg-white p-6 shadow-sm"
-      >
-        <h2 id="invite-title" className="text-lg font-semibold">
-          Invite Employee
-        </h2>
-        <label className="mt-4 block text-sm font-medium" htmlFor="invite-name">
-          Full name
-          <input id="invite-name" value={name} onChange={(event) => setName(event.target.value)} required className={fieldClass} />
-        </label>
-        <label className="mt-4 block text-sm font-medium" htmlFor="invite-email">
-          Email address
-          <input
-            id="invite-email"
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-            className={fieldClass}
-          />
-        </label>
-        <label className="mt-4 block text-sm font-medium" htmlFor="invite-role">
-          Role
-          <select
-            id="invite-role"
-            value={role}
-            onChange={(event) => setRole(event.target.value as DirectoryRole)}
-            className={fieldClass}
-          >
-            <option value="employee">Employee</option>
-            <option value="admin">Admin</option>
-          </select>
-        </label>
-        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={pending}>
-            {pending ? 'Sending' : 'Send Invitation'}
-          </Button>
-        </div>
-      </form>
-    </div>
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open && !pending) onCancel()
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-20 bg-black/25" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          className="fixed left-1/2 top-1/2 z-30 max-h-[90dvh] w-[min(420px,92vw)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border bg-white text-sm tracking-[-0.015em] shadow-xl"
+        >
+          <form onSubmit={submit}>
+            <header className="flex items-center justify-between border-b px-5 py-3">
+              <Dialog.Title className="text-base font-semibold">Invite Employee</Dialog.Title>
+              <Dialog.Close
+                type="button"
+                aria-label="Close"
+                disabled={pending}
+                className="grid size-8 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100"
+              >
+                <X size={17} />
+              </Dialog.Close>
+            </header>
+            <div className="px-5 pb-5">
+              <label className="mt-4 block text-sm font-medium" htmlFor="invite-name">
+                Full name
+                <input
+                  id="invite-name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  required
+                  className={fieldClass}
+                />
+              </label>
+              <label className="mt-4 block text-sm font-medium" htmlFor="invite-email">
+                Email address
+                <input
+                  id="invite-email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                  className={fieldClass}
+                />
+              </label>
+              <label className="mt-4 block text-sm font-medium" htmlFor="invite-role">
+                Role
+              </label>
+              <DirectorySelect
+                label="Role"
+                id="invite-role"
+                className="mt-1.5 w-full"
+                value={role}
+                options={{ employee: roleLabel.employee, admin: roleLabel.admin }}
+                onChange={setRole}
+              />
+            </div>
+            <div className="flex justify-end gap-2 border-t px-5 py-4 [&_button]:h-9 [&_button]:rounded-md [&_button]:px-3">
+              <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
+                Cancel
+              </Button>
+              <Button type="submit" busy={pending}>
+                {pending ? 'Sending' : 'Send Invitation'}
+              </Button>
+            </div>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }
 
@@ -394,45 +442,70 @@ function EditDialog({
   const [role, setRole] = useState<DirectoryRole>(entry.role)
 
   return (
-    <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/30 px-4 py-6 sm:items-center">
-      <form
-        role="dialog"
-        aria-labelledby="edit-title"
-        onSubmit={(event) => {
-          event.preventDefault()
-          onSubmit({ name: name.trim(), role })
-        }}
-        className="w-full max-w-md rounded-xl border border-border bg-white p-6 shadow-sm"
-      >
-        <h2 id="edit-title" className="text-lg font-semibold">
-          Edit employee
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">{entry.email}</p>
-        <label className="mt-4 block text-sm font-medium" htmlFor="edit-name">
-          Full name
-          <input id="edit-name" value={name} onChange={(event) => setName(event.target.value)} required className={fieldClass} />
-        </label>
-        <label className="mt-4 block text-sm font-medium" htmlFor="edit-role">
-          Role
-          <select
-            id="edit-role"
-            value={role}
-            onChange={(event) => setRole(event.target.value as DirectoryRole)}
-            className={fieldClass}
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open && !pending) onCancel()
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-20 bg-black/25" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          className="fixed left-1/2 top-1/2 z-30 max-h-[90dvh] w-[min(420px,92vw)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border bg-white text-sm tracking-[-0.015em] shadow-xl"
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              onSubmit({ name: name.trim(), role })
+            }}
           >
-            <option value="employee">Employee</option>
-            <option value="admin">Admin</option>
-          </select>
-        </label>
-        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={pending}>
-            {pending ? 'Saving' : 'Save'}
-          </Button>
-        </div>
-      </form>
-    </div>
+            <header className="flex items-center justify-between border-b px-5 py-3">
+              <Dialog.Title className="text-base font-semibold">Edit employee</Dialog.Title>
+              <Dialog.Close
+                type="button"
+                aria-label="Close"
+                disabled={pending}
+                className="grid size-8 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100"
+              >
+                <X size={17} />
+              </Dialog.Close>
+            </header>
+            <div className="px-5 pb-5">
+              <p className="mt-1 text-sm text-muted-foreground">{entry.email}</p>
+              <label className="mt-4 block text-sm font-medium" htmlFor="edit-name">
+                Full name
+                <input
+                  id="edit-name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  required
+                  className={fieldClass}
+                />
+              </label>
+              <label className="mt-4 block text-sm font-medium" htmlFor="edit-role">
+                Role
+              </label>
+              <DirectorySelect
+                label="Role"
+                id="edit-role"
+                className="mt-1.5 w-full"
+                value={role}
+                options={{ employee: roleLabel.employee, admin: roleLabel.admin }}
+                onChange={setRole}
+              />
+            </div>
+            <div className="flex justify-end gap-2 border-t px-5 py-4 [&_button]:h-9 [&_button]:rounded-md [&_button]:px-3">
+              <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
+                Cancel
+              </Button>
+              <Button type="submit" busy={pending}>
+                {pending ? 'Saving' : 'Save'}
+              </Button>
+            </div>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }

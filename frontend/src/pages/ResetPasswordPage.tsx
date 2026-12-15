@@ -1,3 +1,4 @@
+import { notify } from '@/lib/feedback'
 import { useState, type FormEvent } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -19,16 +20,19 @@ export function ResetPasswordPage() {
     event.preventDefault()
 
     if (!token) {
+      notify('This reset link is invalid or has expired.', 'error')
       setError('This reset link is invalid or has expired.')
       return
     }
 
     if (password.length < 12) {
+      notify('Use at least 12 characters.', 'error')
       setError('Use at least 12 characters.')
       return
     }
 
     if (password !== confirmPassword) {
+      notify('Passwords do not match.', 'error')
       setError('Passwords do not match.')
       return
     }
@@ -55,7 +59,7 @@ export function ResetPasswordPage() {
   return (
     <main className="flex min-h-svh items-center justify-center bg-background px-5 py-12 text-foreground">
       <div className="w-full max-w-md">
-        <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">ShelfMerch</p>
+        <img src="/shelfmerch.png" alt="ShelfMerch" width="146" className="mix-blend-multiply" />
         <h1 className="mt-3 text-3xl font-semibold tracking-tight">Choose a new password</h1>
         <section className="mt-8 rounded-xl border border-border bg-white p-6 shadow-sm sm:p-8">
           <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
@@ -97,7 +101,7 @@ export function ResetPasswordPage() {
                 {error}
               </p>
             ) : null}
-            <Button type="submit" className="h-11 w-full" disabled={submitting}>
+            <Button type="submit" className="h-11 w-full" busy={submitting}>
               {submitting ? 'Saving' : 'Update password'}
             </Button>
           </form>

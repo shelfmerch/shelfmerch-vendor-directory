@@ -1,3 +1,4 @@
+import { DashboardPage } from '@/pages/DashboardPage'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AdminRoute } from '@/components/AdminRoute'
 import { AppShell } from '@/components/AppShell'
@@ -6,11 +7,13 @@ import { SessionScreen } from '@/components/SessionScreen'
 import { AuthProvider } from '@/context/AuthProvider'
 import { useAuth } from '@/hooks/useAuth'
 import { AcceptInvitationPage } from '@/pages/AcceptInvitationPage'
+import { CategoriesPage } from '@/pages/CategoriesPage'
 import { EmployeesPage } from '@/pages/EmployeesPage'
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
+import { VendorFormPage } from '@/pages/VendorFormPage'
 import { VendorsPage } from '@/pages/VendorsPage'
 
 function RootRedirect() {
@@ -20,7 +23,7 @@ function RootRedirect() {
     return <SessionScreen />
   }
 
-  return <Navigate to={employee ? '/vendors' : '/login'} replace />
+  return <Navigate to={employee ? '/dashboard' : '/login'} replace />
 }
 
 export default function App() {
@@ -34,8 +37,12 @@ export default function App() {
           <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
           <Route element={<ProtectedRoute />}>
             <Route element={<AppShell />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/vendors" element={<VendorsPage />} />
+              <Route path="/vendors/new" element={<VendorFormPage mode="create" />} />
+              <Route path="/vendors/:id/edit" element={<VendorFormPage mode="edit" />} />
               <Route element={<AdminRoute />}>
+                <Route path="/categories" element={<CategoriesPage />} />
                 <Route path="/employees" element={<EmployeesPage />} />
               </Route>
               <Route path="*" element={<NotFoundPage />} />

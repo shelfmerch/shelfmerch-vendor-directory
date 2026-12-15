@@ -1,3 +1,4 @@
+import { Feedback } from '@/components/Feedback'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
@@ -12,5 +13,6 @@ if (!rootElement) {
 createRoot(rootElement).render(
   <StrictMode>
     <App />
+    <Feedback />
   </StrictMode>,
 )

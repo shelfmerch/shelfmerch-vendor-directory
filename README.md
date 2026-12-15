@@ -2,7 +2,7 @@
 
 Internal application for ShelfMerch employees to keep vendor contacts, order minimums, categories, catalogs, and price lists in one place.
 
-Phase 3 adds employee authentication and invitation-based onboarding. Vendor management and document uploads are not implemented yet.
+Employees sign in with invitation-based accounts. Vendor records, category administration, and vendor search are available. Catalog and document uploads are not implemented yet.
 
 ## Applications
 
@@ -180,16 +180,22 @@ Every active employee sees and edits the same vendor records. `createdBy` and `u
 | Method | Path | Who |
 | --- | --- | --- |
 | `POST` | `/api/v1/vendors` | Admin and employee. Creates an active vendor |
-| `GET` | `/api/v1/vendors` | Admin and employee. Paginated shared list |
+| `GET` | `/api/v1/vendors` | Admin and employee. Paginated shared list, search, and filters |
+| `GET` | `/api/v1/vendors/filter-options` | Admin and employee. Location and category choices from vendor data |
 | `GET` | `/api/v1/vendors/:id` | Admin and employee |
 | `PATCH` | `/api/v1/vendors/:id` | Admin and employee. Partial edit, not status |
 | `PATCH` | `/api/v1/vendors/:id/status` | Admin only. `active` or `inactive` |
-| `GET` | `/api/v1/categories` | Admin and employee. Active categories, alphabetical |
+| `GET` | `/api/v1/categories` | Admin and employee. Active categories by default |
+| `POST` | `/api/v1/categories` | Admin only |
+| `PATCH` | `/api/v1/categories/:id` | Admin only. Rename, same id |
+| `PATCH` | `/api/v1/categories/:id/status` | Admin only. Activate or deactivate |
 
-List queries accept `page`, `limit` (default 20, maximum 100), `status`, `sortBy` (`companyName`, `country`, `createdAt`, `updatedAt`), and `sortOrder` (`asc` or `desc`). The default sort is `createdAt` descending.
+List queries accept `page`, `limit` (default 20, maximum 100), `search`, `categoryId`, `country`, `state`, `city`, `status`, `sortBy` (`companyName`, `country`, `createdAt`, `updatedAt`), and `sortOrder` (`asc` or `desc`). The default sort is `createdAt` descending. Several category ids use `categoryId=id1,id2` and match a vendor in any of those categories. Other filters combine with AND.
 
-Create and update responses include `warnings.duplicates` when another vendor has the same company name, mobile number, or email. The save still succeeds. There is no vendor delete endpoint.
+A normal category list returns `{ id, name, isActive }` for active categories. Administrators can pass `status` or `search` to include inactive categories, vendor counts, and timestamps. Employees cannot request inactive categories. Renaming a category keeps its id, so vendor responses show the new name without rewriting vendor records. Deactivation hides a category from the add-vendor list and does not delete existing associations.
+
+Create and update responses include `warnings.duplicates` when another vendor has the same company name, mobile number, or email. The save still succeeds. There is no vendor or category delete endpoint.
 
 ## Next phase
 
-Add category administration. Do not add public registration, vendor login, or document uploads yet.
+Add private catalog and document upload. Do not add public registration or vendor login.

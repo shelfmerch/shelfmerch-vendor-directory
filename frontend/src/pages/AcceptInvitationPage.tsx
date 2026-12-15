@@ -1,3 +1,4 @@
+import { notify } from '@/lib/feedback'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -40,7 +41,9 @@ export function AcceptInvitationPage() {
         if (controller.signal.aborted) {
           return
         }
-        setError(caught instanceof ApiError ? caught.message : 'This invitation is no longer valid.')
+        setError(
+          caught instanceof ApiError ? caught.message : 'This invitation is no longer valid.',
+        )
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -57,11 +60,13 @@ export function AcceptInvitationPage() {
     event.preventDefault()
 
     if (password.length < 12) {
+      notify('Use at least 12 characters.', 'error')
       setError('Use at least 12 characters.')
       return
     }
 
     if (password !== confirmPassword) {
+      notify('Passwords do not match.', 'error')
       setError('Passwords do not match.')
       return
     }
@@ -89,7 +94,7 @@ export function AcceptInvitationPage() {
   return (
     <main className="flex min-h-svh items-center justify-center bg-background px-5 py-12 text-foreground">
       <div className="w-full max-w-md">
-        <p className="text-xs font-medium tracking-[0.16em] text-muted-foreground uppercase">ShelfMerch</p>
+        <img src="/shelfmerch.png" alt="ShelfMerch" width="146" className="mix-blend-multiply" />
         <h1 className="mt-3 text-3xl font-semibold tracking-tight">Welcome</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
           Create a password to access the ShelfMerch Vendor Directory.
@@ -123,7 +128,10 @@ export function AcceptInvitationPage() {
                     onChange={(event) => setPassword(event.target.value)}
                     className={`${fieldClass} pr-11`}
                   />
-                  <VisibilityButton shown={showPassword} onToggle={() => setShowPassword((current) => !current)} />
+                  <VisibilityButton
+                    shown={showPassword}
+                    onToggle={() => setShowPassword((current) => !current)}
+                  />
                 </div>
               </label>
               <label className="block text-sm font-medium" htmlFor="confirm-password">
@@ -143,7 +151,7 @@ export function AcceptInvitationPage() {
                   {error}
                 </p>
               ) : null}
-              <Button type="submit" className="h-11 w-full" disabled={submitting}>
+              <Button type="submit" className="h-11 w-full" busy={submitting}>
                 {submitting ? 'Activating' : 'Activate Account'}
               </Button>
             </form>
