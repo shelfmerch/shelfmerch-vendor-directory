@@ -95,6 +95,8 @@ Do not modify any existing ShelfMerch application outside this repository. Do no
 - `users`
 - `categories`
 - `documents`
+- `sessions` — hashed refresh tokens, expiry, and revocation for employee sign-in
+- `password_reset_tokens` — hashed single-use password reset tokens and their expiry
 
 ## Vendor information
 
@@ -147,7 +149,11 @@ Do not add website, product subcategory, or notes fields.
 - Employee access only.
 - Validate environment variables before the API serves traffic.
 - Keep secrets out of source control. `.env.example` files contain placeholders only.
-- Authentication will use JWT in secure HTTP-only cookies.
+- Employee authentication uses JWT access tokens and rotating refresh sessions in HTTP-only cookies.
+- State-changing requests require a double-submit CSRF token.
+- Passwords are hashed with Argon2id. Refresh and reset tokens are stored only as SHA-256 hashes.
+- The first administrator is created with `npm run create-admin --prefix backend`. There is no public registration.
+- Password reset email delivery is pending. The login page does not offer a reset link until delivery exists.
 - Vendor catalogs and documents will be stored in private AWS S3 buckets.
 - Basic API security includes secure headers, a restricted browser origin, a JSON body size limit, and rate limiting.
 
@@ -176,9 +182,18 @@ Phase 2 — Database foundation:
 
 Phase 2 does not include authentication, vendor or category APIs, or S3 uploads.
 
+Phase 3 — Employee authentication:
+
+- Email and password login for active employees, with generic failures for unknown, wrong, or inactive credentials.
+- HTTP-only access and refresh cookies, refresh rotation, logout, and `GET /api/v1/auth/me`.
+- Role and permission checks for later vendor, document, category, and employee administration.
+- A manual command for the first administrator. No public registration and no vendor login.
+- Login page, authenticated shell, and a placeholder at `/vendors`.
+
+Phase 3 does not include vendor CRUD, category management APIs, employee administration screens, or S3 uploads.
+
 Later phases, not started:
 
-- Employee authentication.
 - Category management.
 - Vendor create, view, edit, search, and filter.
 - Private catalog and document upload, preview, and download.

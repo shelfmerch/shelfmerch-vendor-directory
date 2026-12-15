@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isWeakSecret } from './secrets.js'
 import { databaseNameError, type AppEnvironment } from './mongo-uri.js'
 
 const emptyToUndefined = (value: unknown): unknown => {
@@ -36,6 +37,38 @@ export const envSchema = z
     MONGODB_URI: mongoUri,
     JWT_SECRET: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
     JWT_EXPIRES_IN: optionalString,
+    JWT_ACCESS_SECRET: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
+    JWT_REFRESH_SECRET: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
+    JWT_ACCESS_EXPIRY: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .regex(/^[1-9]\d*[smhd]$/, 'Must be a duration such as 15m or 7d')
+        .default('15m'),
+    ),
+    JWT_REFRESH_EXPIRY: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .regex(/^[1-9]\d*[smhd]$/, 'Must be a duration such as 15m or 7d')
+        .default('7d'),
+    ),
+    COOKIE_SECURE: z.preprocess((value) => {
+      if (value === undefined || value === '') {
+        return undefined
+      }
+
+      if (value === true || value === 'true') {
+        return true
+      }
+
+      if (value === false || value === 'false') {
+        return false
+      }
+
+      return value
+    }, z.boolean().optional()),
+    FRONTEND_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
     AWS_REGION: optionalString,
     AWS_S3_BUCKET: optionalString,
     AWS_ACCESS_KEY_ID: optionalString,
@@ -47,6 +80,34 @@ export const envSchema = z
         code: 'custom',
         path: ['MONGODB_URI'],
         message: 'Required in production',
+      })
+    }
+
+    if (value.NODE_ENV === 'production' && isWeakSecret(value.JWT_ACCESS_SECRET)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['JWT_ACCESS_SECRET'],
+        message: 'A strong secret is required in production',
+      })
+    }
+
+    if (value.NODE_ENV === 'production' && isWeakSecret(value.JWT_REFRESH_SECRET)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['JWT_REFRESH_SECRET'],
+        message: 'A strong secret is required in production',
+      })
+    }
+
+    if (
+      value.JWT_ACCESS_SECRET &&
+      value.JWT_REFRESH_SECRET &&
+      value.JWT_ACCESS_SECRET === value.JWT_REFRESH_SECRET
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['JWT_REFRESH_SECRET'],
+        message: 'Must be different from JWT_ACCESS_SECRET',
       })
     }
 
@@ -75,5 +136,9 @@ export const parseEnv = (source: NodeJS.ProcessEnv) => {
     throw new Error(`Invalid environment configuration:\n${formatEnvError(parsed.error)}`)
   }
 
-  return parsed.data
+  return {
+    ...parsed.data,
+    frontendUrl: parsed.data.FRONTEND_URL ?? parsed.data.CLIENT_ORIGIN,
+    cookieSecure: parsed.data.COOKIE_SECURE ?? parsed.data.NODE_ENV === 'production',
+  }
 }

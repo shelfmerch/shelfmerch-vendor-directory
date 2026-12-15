@@ -56,6 +56,9 @@ const userSchema = new Schema(
 )
 
 export type UserRole = 'admin' | 'employee'
-export type UserDocument = InferSchemaType<typeof userSchema>
+export type UserDocument = InferSchemaType<typeof userSchema> & {
+  _id: mongoose.Types.ObjectId
+}
 
-export const User = mongoose.models.User ?? mongoose.model('User', userSchema)
+export const User = (mongoose.models.User ??
+  mongoose.model('User', userSchema)) as mongoose.Model<UserDocument>
