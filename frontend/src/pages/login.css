@@ -120,7 +120,7 @@
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    background: #e3ded9;
+    background: linear-gradient(#85cdff, #c8eaff);
   }
 
   .directory-intro {
@@ -134,15 +134,14 @@
     color: #071a37;
   }
 
-  .workspace-preview {
+  .login-art::before {
+    content: '';
     position: absolute;
-    top: 50%;
-    left: 50%;
-    translate: -50% -50%;
-    width: max(100%, 186cqh);
+    inset: auto 0 0;
+    height: min(72.1cqw, 100cqh);
     z-index: -1;
-    background: url('/workspace-desk.png') center / cover no-repeat;
-    pointer-events: none;
+    background: url('/supplier-warehouse.png') center bottom / cover no-repeat;
+    mask-image: linear-gradient(transparent, black 12%);
   }
 
   .directory-intro h2 {
@@ -154,12 +153,12 @@
 
   .directory-intro h2 span {
     display: block;
-    color: #075aff;
+    color: #0848bc;
   }
 
   .directory-intro p {
     max-width: min(72cqw, 24em);
-    color: #374357;
+    color: #183752;
     font-size: min(3cqw, 3.35cqh, 36px);
     letter-spacing: -0.005em;
     line-height: 1.27;

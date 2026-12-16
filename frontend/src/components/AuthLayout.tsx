@@ -1,7 +1,6 @@
 import { LockKeyhole } from 'lucide-react'
 import type { ReactNode } from 'react'
 import '@/pages/login.css'
-import { WorkspacePreview } from './WorkspacePreview'
 
 type AuthLayoutProps = {
   title: string
@@ -45,7 +44,6 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
         </footer>
       </section>
       <aside className="login-art">
-        <WorkspacePreview />
         <div className="directory-intro">
           <h2>
             All your suppliers.
