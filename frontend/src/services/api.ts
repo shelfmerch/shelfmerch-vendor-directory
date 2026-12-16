@@ -233,13 +233,16 @@ async function sendRequest<T>(path: string, options: RequestOptions): Promise<T>
     path !== '/auth/refresh' &&
     path !== '/auth/login'
   ) {
+    // The initial session probe also runs on public email links. ProtectedRoute
+    // handles anonymous visitors once AuthProvider finishes that probe.
+    const sessionProbe = path === '/auth/me'
     const refreshed = await refreshSession()
 
     if (refreshed) {
       try {
         return await sendRequest<T>(path, { ...options, retry: false })
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401) {
+        if (!sessionProbe && error instanceof ApiError && error.status === 401) {
           endSignedInSession()
           throw new ApiError(error.status, error.message, error.details, true)
         }
@@ -248,8 +251,10 @@ async function sendRequest<T>(path: string, options: RequestOptions): Promise<T>
       }
     }
 
-    endSignedInSession()
-    redirecting = true
+    if (!sessionProbe) {
+      endSignedInSession()
+      redirecting = true
+    }
   }
 
   const body = await readJson(response)

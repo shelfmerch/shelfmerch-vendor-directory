@@ -6,6 +6,7 @@ export type OutboundMail = {
   subject: string
   text: string
   html: string
+  attachments?: { filename: string; path: string; cid: string; contentType: string }[]
 }
 
 export type MailDelivery = {
@@ -123,6 +124,7 @@ export const sendMail = async (message: OutboundMail): Promise<MailDelivery> => 
       subject: message.subject,
       text: message.text,
       html: message.html,
+      attachments: message.attachments,
     })
 
     if (!info.messageId) {

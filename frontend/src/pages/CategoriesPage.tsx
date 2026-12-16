@@ -1,17 +1,21 @@
+import { CategoryTile } from '@/components/categories/CategoryTile'
 import { notify } from '@/lib/feedback'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { DirectorySelect } from '@/components/ui/DirectorySelect'
+import { useAuth } from '@/hooks/useAuth'
+import { useMatchMedia } from '@/hooks/useMatchMedia'
 import { ApiError } from '@/services/api'
 import {
   createCategory,
   listAdminCategories,
+  listCategoryDirectory,
   renameCategory,
   updateCategoryStatus,
 } from '@/services/categories'
-import type { AdminCategory, CategoryStatusFilter } from '@/types/category'
+import type { CategoryBrowse, CategoryStatusFilter } from '@/types/category'
 import { Dialog, DropdownMenu } from 'radix-ui'
-import { MoreHorizontal, Plus, Search, X } from 'lucide-react'
+import { MoreHorizontal, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 
@@ -19,10 +23,10 @@ const fieldClass = 'directory-control mt-1.5 w-full px-3'
 
 type NameDialog =
   | { mode: 'create' }
-  | { mode: 'edit'; category: AdminCategory }
+  | { mode: 'edit'; category: CategoryBrowse }
 
 type StatusConfirm = {
-  category: AdminCategory
+  category: CategoryBrowse
   isActive: boolean
 }
 
@@ -36,7 +40,9 @@ const messageFrom = (error: unknown, fallback: string): string => {
 }
 
 export function CategoriesPage() {
-  const [items, setItems] = useState<AdminCategory[]>([])
+  const { employee } = useAuth()
+  const isAdmin = employee?.role === 'admin'
+  const [items, setItems] = useState<CategoryBrowse[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -45,6 +51,8 @@ export function CategoriesPage() {
   const [nameDialog, setNameDialog] = useState<NameDialog | null>(null)
   const [statusConfirm, setStatusConfirm] = useState<StatusConfirm | null>(null)
   const [pending, setPending] = useState(false)
+  const [seen, setSeen] = useState(false)
+  const narrow = useMatchMedia('(max-width: 800px)')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -52,7 +60,11 @@ export function CategoriesPage() {
       setLoading(true)
       setError(null)
 
-      listAdminCategories({ status, search }, controller.signal)
+      const request = isAdmin
+        ? listAdminCategories({ status, search }, controller.signal)
+        : listCategoryDirectory(search, controller.signal)
+
+      request
         .then((body) => {
           if (!controller.signal.aborted) {
             setItems(body.data)
@@ -68,6 +80,7 @@ export function CategoriesPage() {
         .finally(() => {
           if (!controller.signal.aborted) {
             setLoading(false)
+            setSeen(true)
           }
         })
     }, 300)
@@ -76,7 +89,7 @@ export function CategoriesPage() {
       controller.abort()
       window.clearTimeout(handle)
     }
-  }, [search, status, reloadKey])
+  }, [isAdmin, search, status, reloadKey])
 
   const saveName = async (name: string): Promise<string | null> => {
     setPending(true)
@@ -119,41 +132,63 @@ export function CategoriesPage() {
     }
   }
 
-  const filtered = Boolean(search.trim()) || status !== 'all'
+  const filtered = Boolean(search.trim()) || (isAdmin && status !== 'all')
+  const columns = isAdmin ? 4 : 2
 
   return (
-    <section>
-      <header className="page-heading">
+    <section className="categories-page">
+      <header className="page-heading categories-heading">
         <div>
-          <h1>Categories</h1>
-          <p className="mt-1 text-sm font-normal text-neutral-500">
+          <div className="categories-title">
+            <h1>Categories</h1>
+            {seen ? (
+              <span className="vendor-count-pill" aria-label={`${items.length} matching categories`}>
+                {items.length}
+              </span>
+            ) : null}
+          </div>
+          <p className="categories-subtitle mt-1 text-sm font-normal text-neutral-500">
             Organize your vendors by product category.
           </p>
         </div>
-        <Button type="button" className="h-9 rounded-md px-3" onClick={() => setNameDialog({ mode: 'create' })}>
-          <Plus /> Add Category
-        </Button>
+        {isAdmin ? (
+          <Button
+            type="button"
+            className="categories-add h-9 rounded-md px-3"
+            aria-label="Add Category"
+            title="Add Category"
+            onClick={() => setNameDialog({ mode: 'create' })}
+          >
+            <Plus />
+            <span className="categories-add-label">Add Category</span>
+          </Button>
+        ) : null}
       </header>
 
-      <div className="panel">
+      <div className="panel categories-panel">
         <div className="vendor-toolbar">
-          <label className="vendor-search">
-            <Search size={16} />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search categories"
-              aria-label="Search categories"
-              maxLength={80}
+          <div className="vendor-search-row">
+            <label className="vendor-search">
+              <Search size={16} />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={narrow ? 'Search categories...' : 'Search categories'}
+                aria-label="Search categories"
+                maxLength={80}
+              />
+            </label>
+            {isAdmin && narrow ? <CategoryStatusSheet status={status} onChange={setStatus} /> : null}
+          </div>
+          {isAdmin ? (
+            <DirectorySelect
+              label="Filter categories by status"
+              className="category-status min-w-36 shrink-0"
+              value={status}
+              options={{ all: 'All', active: 'Active', inactive: 'Inactive' }}
+              onChange={setStatus}
             />
-          </label>
-          <DirectorySelect
-            label="Filter categories by status"
-            className="category-status min-w-36 shrink-0"
-            value={status}
-            options={{ all: 'All', active: 'Active', inactive: 'Inactive' }}
-            onChange={setStatus}
-          />
+          ) : null}
         </div>
 
         {error ? (
@@ -162,27 +197,27 @@ export function CategoriesPage() {
           </p>
         ) : null}
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
+        <div className="category-table overflow-x-auto">
+          <table className={`w-full text-sm ${isAdmin ? 'min-w-[640px]' : 'min-w-[28rem]'}`}>
             <thead>
               <tr>
                 <th>Category name</th>
                 <th>Vendors</th>
-                <th>Status</th>
-                <th>Actions</th>
+                {isAdmin ? <th>Status</th> : null}
+                {isAdmin ? <th>Actions</th> : null}
               </tr>
             </thead>
             <tbody>
               {loading && items.length === 0 ? (
                 <tr>
-                  <td className="text-neutral-500" colSpan={4}>
+                  <td className="text-neutral-500" colSpan={columns}>
                     Loading categories
                   </td>
                 </tr>
               ) : null}
               {!loading && !error && items.length === 0 ? (
                 <tr>
-                  <td className="text-neutral-500" colSpan={4}>
+                  <td className="text-neutral-500" colSpan={columns}>
                     {filtered ? 'No matching categories found' : 'No categories yet'}
                   </td>
                 </tr>
@@ -190,38 +225,76 @@ export function CategoriesPage() {
               {items.map((category) => (
                 <tr key={category.id}>
                   <td data-label="Category" className="font-medium">
-                    {category.name}
+                    <Link className="category-link" to={`/vendors?categoryId=${category.id}`}>
+                      {category.name}
+                    </Link>
                   </td>
                   <td data-label="Vendors">
                     <Link
+                      className="category-count"
                       to={`/vendors?categoryId=${category.id}`}
                       aria-label={`${category.vendorCount} ${category.vendorCount === 1 ? 'vendor' : 'vendors'} in ${category.name}`}
                     >
                       {category.vendorCount}
                     </Link>
                   </td>
-                  <td data-label="Status">
-                    <span className="state" data-status={category.isActive ? 'active' : 'inactive'}>
-                      {category.isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  <td data-label="Actions">
-                    <CategoryActions
-                      category={category}
-                      onRename={() => setNameDialog({ mode: 'edit', category })}
-                      onStatus={() =>
-                        setStatusConfirm({ category, isActive: !category.isActive })
-                      }
-                    />
-                  </td>
+                  {isAdmin ? (
+                    <td data-label="Status">
+                      <span className="state" data-status={category.isActive ? 'active' : 'inactive'}>
+                        {category.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                  ) : null}
+                  {isAdmin ? (
+                    <td data-label="Actions">
+                      <div className="category-table-actions">
+                        <CategoryActions
+                          category={category}
+                          onRename={() => setNameDialog({ mode: 'edit', category })}
+                          onStatus={() =>
+                            setStatusConfirm({ category, isActive: !category.isActive })
+                          }
+                        />
+                      </div>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        <ul className="category-cards">
+          {loading && items.length === 0 ? <li className="text-sm text-neutral-500">Loading categories</li> : null}
+          {!loading && !error && items.length === 0 ? (
+            <li className="text-sm text-neutral-500">
+              {filtered ? 'No matching categories found' : 'No categories yet'}
+            </li>
+          ) : null}
+          {items.map((category) => (
+            <li key={category.id} className="category-card">
+              <CategoryTile name={category.name} to={`/vendors?categoryId=${category.id}`} arrow={false}>
+                <span className="category-tile-meta">
+                  {category.vendorCount} {category.vendorCount === 1 ? 'vendor' : 'vendors'}
+                </span>
+                <span className="state" data-status={category.isActive ? 'active' : 'inactive'}>
+                  {category.isActive ? 'Active' : 'Inactive'}
+                </span>
+              </CategoryTile>
+              {isAdmin ? (
+                <div className="category-card-actions" onClick={(event) => event.stopPropagation()}>
+                  <CategoryActions
+                    category={category}
+                    onRename={() => setNameDialog({ mode: 'edit', category })}
+                    onStatus={() => setStatusConfirm({ category, isActive: !category.isActive })}
+                  />
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
       </div>
 
-      {nameDialog ? (
+      {isAdmin && nameDialog ? (
         <CategoryNameDialog
           key={nameDialog.mode === 'edit' ? nameDialog.category.id : 'create'}
           mode={nameDialog.mode}
@@ -234,7 +307,7 @@ export function CategoriesPage() {
         />
       ) : null}
 
-      {statusConfirm ? (
+      {isAdmin && statusConfirm ? (
         <ConfirmDialog
           title={statusConfirm.isActive ? 'Activate category' : 'Deactivate category'}
           body={
@@ -254,12 +327,99 @@ export function CategoriesPage() {
   )
 }
 
+function CategoryStatusSheet({
+  status,
+  onChange,
+}: {
+  status: CategoryStatusFilter
+  onChange: (status: CategoryStatusFilter) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState<CategoryStatusFilter>(status)
+  const count = status === 'all' ? 0 : 1
+  const options: { value: CategoryStatusFilter; label: string }[] = [
+    { value: 'all', label: 'All' },
+    { value: 'active', label: 'Active' },
+    { value: 'inactive', label: 'Inactive' },
+  ]
+
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setDraft(status)
+        setOpen(next)
+      }}
+    >
+      <Dialog.Trigger
+        type="button"
+        className="category-filter-button directory-control inline-flex shrink-0 items-center justify-center"
+        aria-label={count > 0 ? `Filters, ${count} active` : 'Filters'}
+      >
+        <SlidersHorizontal size={16} />
+        <span className="vendor-filter-label">Filters</span>
+        {count > 0 ? <span className="vendor-filter-count">{count}</span> : null}
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="more-overlay" />
+        <Dialog.Content className="vendor-filter-sheet fixed z-[70] flex flex-col bg-white text-sm shadow-[0_-8px_24px_#00000014]">
+          <div className="flex items-center justify-between gap-3 px-3 pt-3">
+            <Dialog.Title className="font-medium">Filters</Dialog.Title>
+            <Dialog.Close
+              type="button"
+              className="grid size-11 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-black"
+              aria-label="Close filters"
+            >
+              <X size={16} />
+            </Dialog.Close>
+          </div>
+          <div className="grid gap-2 px-3 py-3" role="radiogroup" aria-label="Category status">
+            {options.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={draft === option.value}
+                className="category-status-option"
+                data-checked={draft === option.value ? '' : undefined}
+                onClick={() => setDraft(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center justify-between gap-2 border-t px-3 py-3">
+            <button
+              type="button"
+              className="h-11 px-1 text-sm font-medium disabled:text-neutral-400"
+              disabled={draft === 'all' && status === 'all'}
+              onClick={() => setDraft('all')}
+            >
+              Clear All
+            </button>
+            <Button
+              type="button"
+              className="h-11 rounded-md px-3"
+              onClick={() => {
+                onChange(draft)
+                setOpen(false)
+              }}
+            >
+              Apply Filters
+            </Button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+
 function CategoryActions({
   category,
   onRename,
   onStatus,
 }: {
-  category: AdminCategory
+  category: CategoryBrowse
   onRename: () => void
   onStatus: () => void
 }) {

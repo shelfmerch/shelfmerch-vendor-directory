@@ -7,6 +7,7 @@ import {
   getVendor,
   getVendorFilterOptions,
   listVendors,
+  revealBankDetails,
   updateVendor,
   updateVendorStatus,
 } from './vendor.service.js'
@@ -59,8 +60,14 @@ vendorsRouter.patch('/:id/status', requirePermission('vendors.status'), async (r
   res.json({ success: true, message: 'Vendor status updated', data })
 })
 
+vendorsRouter.get('/:id/bank-details', requirePermission('vendors.bank.read'), async (req, res) => {
+  const data = await revealBankDetails(String(req.params.id))
+  res.set('Cache-Control', 'no-store')
+  res.json({ success: true, data })
+})
+
 vendorsRouter.get('/:id', requirePermission('vendors.read'), async (req, res) => {
-  const data = await getVendor(String(req.params.id), req.authUser?.role ?? 'employee')
+  const data = await getVendor(String(req.params.id))
   res.json({ success: true, data })
 })
 

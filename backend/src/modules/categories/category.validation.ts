@@ -27,8 +27,25 @@ export const categoryStatusSchema = z
   })
   .strict()
 
+const queryFlag = z.preprocess((value) => {
+  if (value === undefined || value === '') {
+    return undefined
+  }
+
+  if (value === true || value === 'true') {
+    return true
+  }
+
+  if (value === false || value === 'false') {
+    return false
+  }
+
+  return value
+}, z.boolean().optional())
+
 export const listCategoriesSchema = z
   .object({
+    counts: queryFlag,
     status: z.preprocess(optionalQuery, z.enum(['active', 'inactive', 'all']).optional()),
     search: z.preprocess((value) => {
       if (typeof value !== 'string') {

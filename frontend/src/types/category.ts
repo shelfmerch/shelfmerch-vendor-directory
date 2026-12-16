@@ -1,10 +1,13 @@
 export type CategoryStatusFilter = 'all' | 'active' | 'inactive'
 
-export type AdminCategory = {
+export type CategoryBrowse = {
   id: string
   name: string
   isActive: boolean
   vendorCount: number
+}
+
+export type AdminCategory = CategoryBrowse & {
   createdAt: string
   updatedAt: string
 }

@@ -1,8 +1,9 @@
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { DocumentPicker } from '@/components/vendors/DocumentPicker'
 import { Button } from '@/components/ui/button'
-import { DirectorySelect } from '@/components/ui/DirectorySelect'
 import {
   formatFileSize,
+  maxDocumentBytes,
   queueDocuments,
   uploadQueuedDocument,
   uploadQueuedDocuments,
@@ -16,24 +17,20 @@ import {
   previewDocument,
   removeDocument,
 } from '@/services/documents'
-import {
-  documentTypeLabels,
-  documentTypes,
-  type DocumentType,
-  type VendorDocument,
-} from '@/types/document'
+import { documentTypeLabels, type VendorDocument } from '@/types/document'
 import { Dialog, DropdownMenu } from 'radix-ui'
 import {
   Download,
   FileImage,
   FileSpreadsheet,
   FileText,
+  FolderOpen,
   MoreHorizontal,
   Plus,
   Upload,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const previewable = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
 
@@ -108,8 +105,11 @@ export function VendorDocuments({ vendorId, isAdmin }: { vendorId: string; isAdm
     }
   }
 
+  const empty = !loading && !error && documents.length === 0
+  const showHeaderUpload = isAdmin && !loading && !error && documents.length > 0
+
   return (
-    <section className="mt-6 border-t pt-4">
+    <section className="min-w-0">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold">Catalogs & Documents</h3>
@@ -117,32 +117,59 @@ export function VendorDocuments({ vendorId, isAdmin }: { vendorId: string; isAdm
             {loading ? 'Loading documents' : `${documents.length} ${documents.length === 1 ? 'document' : 'documents'}`}
           </p>
         </div>
-        <Button type="button" className="h-8 rounded-md px-2.5" onClick={() => setUploadOpen(true)}>
-          <Plus /> Upload Documents
-        </Button>
+        {showHeaderUpload ? (
+          <Button type="button" className="h-8 rounded-md px-2.5" onClick={() => setUploadOpen(true)}>
+            <Plus /> Upload Documents
+          </Button>
+        ) : null}
       </div>
       {error ? (
         <p role="alert" className="mb-3 text-sm text-destructive">
           {error}
         </p>
       ) : null}
-      {!loading && !error && documents.length === 0 ? (
-        <div className="rounded-lg border border-dashed px-3 py-4 text-sm">
-          <p className="font-medium">No documents uploaded yet.</p>
-          <p className="mt-1 text-neutral-500">Upload vendor catalogs, price lists or product images.</p>
+      {empty ? (
+        <div className="document-empty">
+          <div className="document-empty-icon" aria-hidden="true">
+            <FolderOpen />
+          </div>
+          <p className="document-empty-title">No documents yet</p>
+          {isAdmin ? (
+            <>
+              <p className="document-empty-copy">Upload catalogs, price lists or product images.</p>
+              <Button
+                type="button"
+                className="document-empty-upload h-8 rounded-md px-3"
+                onClick={() => setUploadOpen(true)}
+              >
+                <Upload /> Upload Documents
+              </Button>
+              <p className="document-empty-meta">
+                PDF, Excel, JPEG, PNG, or WebP · Max {formatFileSize(maxDocumentBytes)} per file
+              </p>
+            </>
+          ) : (
+            <p className="document-empty-copy">No catalogs or documents have been added for this vendor.</p>
+          )}
         </div>
       ) : null}
       <ul className="grid gap-2">
         {documents.map((document) => {
           const Icon = iconFor(document.mimeType)
           return (
-            <li key={document.id} className="flex items-center gap-3 rounded-lg border px-3 py-2">
-              <Icon className="size-4 shrink-0 text-neutral-500" />
+            <li key={document.id} className="flex items-start gap-3 rounded-lg border px-3 py-2.5">
+              <Icon className="mt-0.5 size-4 shrink-0 text-neutral-500" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{document.fileName}</p>
-                <p className="truncate text-xs text-neutral-500">
-                  {documentTypeLabels[document.documentType]} · {formatFileSize(document.fileSize)} ·{' '}
-                  {formatWhen(document.createdAt)} · {document.uploadedBy.name}
+                <p className="text-sm font-medium break-words [overflow-wrap:anywhere]" title={document.fileName}>
+                  {document.fileName}
+                </p>
+                <p className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-neutral-500">
+                  <span>{documentTypeLabels[document.documentType]}</span>
+                  <span>{formatFileSize(document.fileSize)}</span>
+                  <span>{formatWhen(document.createdAt)}</span>
+                  <span className="max-w-full truncate" title={document.uploadedBy.name}>
+                    {document.uploadedBy.name}
+                  </span>
                 </p>
               </div>
               <DropdownMenu.Root>
@@ -226,7 +253,6 @@ function UploadDialog({
   const [rows, setRows] = useState<Row[]>([])
   const [notice, setNotice] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
 
   const addFiles = (files: File[]) => {
@@ -296,11 +322,6 @@ function UploadDialog({
     if (result.failed < pending.length) onUploaded()
   }
 
-  const onDrop = (event: DragEvent) => {
-    event.preventDefault()
-    addFiles([...event.dataTransfer.files])
-  }
-
   return (
     <Dialog.Root
       open
@@ -325,79 +346,21 @@ function UploadDialog({
               <X size={16} />
             </Dialog.Close>
           </header>
-          <div className="grid gap-3 px-4 py-4">
-            <button
-              type="button"
-              className="grid justify-items-center gap-1 rounded-lg border border-dashed px-4 py-6 text-center hover:border-black"
-              onClick={() => inputRef.current?.click()}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={onDrop}
-            >
-              <Upload size={18} />
-              <span className="font-medium">Drop files here or browse</span>
-              <span className="text-xs text-neutral-500">PDF, Excel, JPEG, PNG, or WebP. 50 MB each.</span>
-            </button>
-            <input
-              ref={inputRef}
-              type="file"
-              multiple
-              accept=".pdf,.xls,.xlsx,.jpg,.jpeg,.png,.webp"
-              className="sr-only"
-              onChange={(event) => {
-                addFiles([...(event.target.files ?? [])])
-                event.target.value = ''
+          <div className="px-4 py-4">
+            <DocumentPicker
+              items={rows}
+              error={notice}
+              disabled={uploading}
+              onAdd={addFiles}
+              onRemove={(key) => setRows((current) => current.filter((item) => item.key !== key))}
+              onTypeChange={(key, documentType) =>
+                setRows((current) => current.map((item) => (item.key === key ? { ...item, documentType } : item)))
+              }
+              onRetry={(key) => {
+                const row = rows.find((item) => item.key === key)
+                if (row) void uploadRow(row)
               }}
             />
-            {notice ? (
-              <p role="alert" className="text-sm text-destructive">
-                {notice}
-              </p>
-            ) : null}
-            <ul className="grid gap-2">
-              {rows.map((row) => (
-                <li key={row.key} className="rounded-lg border px-3 py-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{row.file.name}</p>
-                      <p className="text-xs text-neutral-500">{formatFileSize(row.file.size)}</p>
-                    </div>
-                    <button
-                      type="button"
-                      className="text-xs font-medium disabled:text-neutral-300"
-                      disabled={uploading || row.done}
-                      onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                  <DirectorySelect
-                    label={`Document type for ${row.file.name}`}
-                    className="mt-2 w-full"
-                    value={row.documentType}
-                    options={Object.fromEntries(documentTypes.map((type) => [type, documentTypeLabels[type]])) as Record<DocumentType, string>}
-                    onChange={(documentType) =>
-                      setRows((current) => current.map((item) => (item.key === row.key ? { ...item, documentType } : item)))
-                    }
-                  />
-                  {uploading || row.progress > 0 || row.done ? (
-                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-neutral-100">
-                      <div className="h-full bg-black" style={{ width: `${Math.round(row.progress * 100)}%` }} />
-                    </div>
-                  ) : null}
-                  {row.error ? (
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <p role="alert" className="text-xs text-destructive">
-                        {row.error}
-                      </p>
-                      <button type="button" className="text-xs font-medium" disabled={uploading} onClick={() => void uploadRow(row)}>
-                        Retry
-                      </button>
-                    </div>
-                  ) : null}
-                  {row.done ? <p className="mt-2 text-xs text-neutral-500">Uploaded</p> : null}
-                </li>
-              ))}
-            </ul>
           </div>
           <div className="flex justify-end gap-2 border-t px-4 py-3">
             <Button
@@ -463,7 +426,7 @@ function PreviewDialog({
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/40" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed top-1/2 left-1/2 z-[70] flex max-h-[calc(100dvh-1.5rem)] w-[min(52rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border bg-white shadow-[0_4px_16px_#00000012]"
+          className="document-viewer fixed top-1/2 left-1/2 z-[70] flex max-h-[calc(100dvh-1.5rem)] w-[min(52rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border bg-white shadow-[0_4px_16px_#00000012]"
         >
           <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
             <Dialog.Title className="truncate text-base font-semibold">{document.fileName}</Dialog.Title>
@@ -497,7 +460,16 @@ function PreviewDialog({
               />
             ) : null}
             {url && !image ? (
-              <iframe title={document.fileName} src={url} className="h-[70dvh] w-full border-0" />
+              <div className="grid gap-3">
+                <iframe title={document.fileName} src={url} className="h-[70dvh] w-full border-0 max-[800px]:h-[60dvh]" />
+                <p className="px-4 pb-4 text-sm text-neutral-600">
+                  If the PDF does not appear,{' '}
+                  <a className="font-medium underline" href={url} target="_blank" rel="noopener noreferrer">
+                    open it
+                  </a>{' '}
+                  or download it. Preview links expire after a few minutes.
+                </p>
+              </div>
             ) : null}
           </div>
         </Dialog.Content>

@@ -18,10 +18,9 @@ export type VendorRecord = {
   taxRegistrationNumber: string | null
   contactPerson: string | null
   mobileNumber: string | null
-  whatsappNumber: string | null
-  email: string | null
   alternateContactPerson: string | null
   alternateMobileNumber: string | null
+  email: string | null
   country: string | null
   state: string | null
   city: string | null
@@ -30,8 +29,6 @@ export type VendorRecord = {
   productsOffered: string | null
   productLink: string | null
   moq: string | null
-  groupName: string | null
-  groupLink: string | null
   bankDetails?: string | null
   bankDetailsState?: BankDetailsState
   status: VendorStatus
@@ -41,7 +38,7 @@ export type VendorRecord = {
   updatedAt: string
 }
 
-export type DuplicateMatch = 'companyName' | 'mobileNumber' | 'email'
+export type DuplicateMatch = 'companyName' | 'mobileNumber' | 'email' | 'alternateMobileNumber'
 
 export type DuplicateWarning = {
   id: string

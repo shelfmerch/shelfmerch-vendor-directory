@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { AuthContext, type AuthContextValue } from '@/context/auth-context'
-import { currentEmployee, loginRequest, logoutRequest } from '@/services/api'
+import { clearClientAuthState, currentEmployee, loginRequest, logoutRequest } from '@/services/api'
+import { resetPassword as submitReset } from '@/services/employees'
 import type { EmployeeProfile } from '@/types/auth'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -46,8 +47,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setEmployee(null)
   }
 
+  const resetPassword: AuthContextValue['resetPassword'] = async (token, password) => {
+    await submitReset({ token, password })
+    clearClientAuthState()
+    setEmployee(null)
+  }
+
   return (
-    <AuthContext.Provider value={{ employee, loading, login, logout }}>
+    <AuthContext.Provider value={{ employee, loading, login, logout, resetPassword }}>
       {children}
     </AuthContext.Provider>
   )

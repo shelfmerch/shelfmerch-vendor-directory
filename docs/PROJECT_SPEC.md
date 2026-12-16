@@ -106,24 +106,19 @@ Employee-entered fields. Only company name and at least one product category are
 1. Company Name
 2. GST / Tax Registration Number
 3. Contact Person / Owner
-4. Mobile Number, including several international numbers in one value
-5. WhatsApp Number
-6. Email Address
-7. Alternative Contact Person
-8. Alternative Mobile Number
-9. Country
-10. State / Province
-11. City
-12. Address
-13. Product Categories (multiple selections)
-14. Products Offered
-15. Product / Catalog Link
-16. MOQ (Minimum Order Quantity, stored as a string)
-17. Catalogs & Documents (multiple files)
-18. Group Name
-19. Group Link
-20. Bank Details, administrator only and encrypted at rest
-21. Vendor Status (Active / Inactive)
+4. Mobile Number, including several international numbers in one value. Call and WhatsApp both use the first valid number.
+5. Email Address
+6. Country
+7. State / Province
+8. City
+9. Address
+10. Product Categories (multiple selections)
+11. Products Offered
+12. Product / Catalog Link
+13. MOQ (Minimum Order Quantity, stored as a string)
+14. Catalogs & Documents (multiple files)
+15. Bank Details, administrator only and encrypted at rest
+16. Vendor Status (Active / Inactive)
 
 System-generated fields:
 
@@ -133,7 +128,7 @@ System-generated fields:
 - Created At
 - Updated At
 
-Product and group links must be HTTP or HTTPS. The application does not fetch those links. There are no subcategories. Bank details use `BANK_DETAILS_KEY`, a 32-byte base64 key that is not a JWT secret. Without that key, bank-detail writes are refused and nothing is stored in plaintext.
+Product links must be HTTP or HTTPS. The application does not fetch those links. There are no subcategories. Bank details use `BANK_DETAILS_KEY`, a 32-byte base64 key that is not a JWT secret. Without that key, bank-detail writes are refused and nothing is stored in plaintext.
 
 ## UI and UX
 
@@ -221,7 +216,7 @@ The request and response contract is documented in [VENDOR_API.md](VENDOR_API.md
 
 Phase 5 — Category administration:
 
-- Administrators create, rename, activate, and deactivate categories. Employees can read active categories.
+- Administrators create, rename, activate, and deactivate categories. Employees can read and search active categories, including each category's vendor count, and open those vendors in the directory.
 - Names stay unique without regard to case. Existing category ids and vendor associations are preserved.
 - An inactive category stays on vendors that already use it, and cannot be newly assigned until it is activated again.
 - Administrator category lists can include vendor counts and timestamps. The default list used by the vendor form stays the short active list.
@@ -229,7 +224,7 @@ Phase 5 — Category administration:
 Phase 6 — Vendor search and filters:
 
 - The existing vendor list accepts search, category, country, state, city, and status filters.
-- Search is a case-insensitive partial match on company, contacts, phone numbers, WhatsApp, email, location, category name, products offered, group name, and tax registration number. Bank details and private links are excluded.
+- Search is a case-insensitive partial match on company, contact person, mobile number, email, location, category name, products offered, and tax registration number. Bank details, product links, and stored unused WhatsApp numbers are excluded.
 - `GET /api/v1/vendors/filter-options` returns the locations and categories present on current vendor records.
 - Substring search may scan the vendor collection. Equality filters and the created-at sort use indexes. No external search service is used.
 
@@ -237,14 +232,20 @@ Phase 7 — Private catalogs and documents:
 
 - Employees upload catalogs, price lists, brochures, images, and other allowed files from the vendor profile or while saving a vendor.
 - Files go directly to a private S3 bucket. The API verifies the object before saving document metadata.
-- Every active employee can list, preview, and download the same documents. Only an administrator can remove a document.
+- Every active employee can list, preview, and download the same documents. Only an administrator can upload or remove a document.
 - The contract is in [DOCUMENT_API.md](DOCUMENT_API.md).
 
 Phase 8 — Spreadsheet field alignment:
 
 - One vendor record can carry the company, contact, location, product, communication, and document fields used across the sourcing sheets.
 - The same vendor can belong to several categories, including the additional flat categories T-Shirts, Mugs, Caps, Aprons, Employee Kits, Hoodies, and Backpacks. Adding them is a manual development seed, not an automatic migration.
-- Bank details are visible and editable only by administrators, and only after encryption is configured.
+- Bank details stay encrypted at rest. Active administrators and employees can reveal them. Only administrators can create, change, or clear them.
+
+Phase 10 — Read-only employees:
+
+- Employees can view the directory, vendor profiles, bank details, categories, and documents.
+- Employees cannot create, edit, activate, deactivate, upload, or delete vendor, category, document, or employee records.
+- Those writes return `403` from the API. The interface hides the matching controls and redirects employees away from management routes.
 
 Later phases, not started:
 

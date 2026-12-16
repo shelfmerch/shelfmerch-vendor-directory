@@ -563,17 +563,26 @@ describe('authentication http', { concurrency: false }, () => {
       role: 'employee',
     })
     const anonymousResult = await runMiddleware(requireRole('admin'))
-    const employeeRead = await runMiddleware(requirePermission('vendors.read'), {
+    const employeeActor = {
       id: '2',
       name: 'Employee',
       email: 'employee@example.com',
-      role: 'employee',
-    })
+      role: 'employee' as const,
+    }
+    const employeeRead = await runMiddleware(requirePermission('vendors.read'), employeeActor)
+    const employeeWrite = await runMiddleware(requirePermission('vendors.write'), employeeActor)
+    const employeeBank = await runMiddleware(requirePermission('vendors.bank.read'), employeeActor)
+    const employeeUpload = await runMiddleware(requirePermission('documents.upload'), employeeActor)
+    const employeeDocuments = await runMiddleware(requirePermission('documents.read'), employeeActor)
 
     assert.equal(adminResult.statusCode, 200)
     assert.equal(employeeResult.statusCode, 403)
     assert.equal(anonymousResult.statusCode, 401)
     assert.equal(employeeRead.statusCode, 200)
+    assert.equal(employeeWrite.statusCode, 403)
+    assert.equal(employeeBank.statusCode, 200)
+    assert.equal(employeeUpload.statusCode, 403)
+    assert.equal(employeeDocuments.statusCode, 200)
   })
 
   it('provisions one normalized administrator and rejects a duplicate', async () => {

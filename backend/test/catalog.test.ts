@@ -9,6 +9,7 @@ import { testDatabaseName } from '../src/config/mongo-uri.js'
 import { hashPassword } from '../src/modules/auth/passwords.js'
 import { Category } from '../src/modules/categories/category.model.js'
 import { User } from '../src/modules/users/user.model.js'
+import { Vendor } from '../src/modules/vendors/vendor.model.js'
 import { listVendorsSchema } from '../src/modules/vendors/vendor.validation.js'
 
 const adminPassword = 'admin-password-123'
@@ -292,12 +293,27 @@ describe('category management and vendor search', { concurrency: false }, () => 
     })
     const employeeList = await send(baseUrl, employee, '/api/v1/categories')
     const employeeAll = await send(baseUrl, employee, '/api/v1/categories?status=all')
+    const browsed = await send(baseUrl, employee, '/api/v1/categories?counts=true')
+    const browsedSearch = await send(baseUrl, employee, '/api/v1/categories?counts=true&search=kitchen')
+    const browsedInactive = await send(baseUrl, employee, '/api/v1/categories?counts=true&status=inactive')
+    const employeeStatus = await send(baseUrl, employee, `/api/v1/categories/${retiredId}/status`, {
+      method: 'PATCH',
+      body: { isActive: true },
+    })
     const adminActive = await send(baseUrl, admin, '/api/v1/categories?status=active')
-    const edited = await send(baseUrl, employee, `/api/v1/vendors/${vendorId}`, {
+    const employeeEdit = await send(baseUrl, employee, `/api/v1/vendors/${vendorId}`, {
       method: 'PATCH',
       body: { city: 'Hyderabad' },
     })
-    const retained = await send(baseUrl, employee, `/api/v1/vendors/${vendorId}`, {
+    const edited = await send(baseUrl, admin, `/api/v1/vendors/${vendorId}`, {
+      method: 'PATCH',
+      body: { city: 'Hyderabad' },
+    })
+    const employeeRetain = await send(baseUrl, employee, `/api/v1/vendors/${vendorId}`, {
+      method: 'PATCH',
+      body: { categoryIds: [bagsId, retiredId] },
+    })
+    const retained = await send(baseUrl, admin, `/api/v1/vendors/${vendorId}`, {
       method: 'PATCH',
       body: { categoryIds: [bagsId, retiredId] },
     })
@@ -309,7 +325,11 @@ describe('category management and vendor search', { concurrency: false }, () => 
       method: 'PATCH',
       body: { isActive: false },
     })
-    const addedInactive = await send(baseUrl, employee, `/api/v1/vendors/${vendorId}`, {
+    const employeeInactive = await send(baseUrl, employee, `/api/v1/vendors/${vendorId}`, {
+      method: 'PATCH',
+      body: { categoryIds: [bagsId, retiredId, category(otherInactive.body).id] },
+    })
+    const addedInactive = await send(baseUrl, admin, `/api/v1/vendors/${vendorId}`, {
       method: 'PATCH',
       body: { categoryIds: [bagsId, retiredId, category(otherInactive.body).id] },
     })
@@ -328,12 +348,28 @@ describe('category management and vendor search', { concurrency: false }, () => 
     assert.equal(category(deactivated.body).isActive, false)
     assert.equal(category(deactivated.body).vendorCount, 1)
     assert.equal(repeated.status, 200)
+    const browsedRows = categories(browsed.body)
+    const bags = browsedRows.find((entry) => entry.id === bagsId)
+    const kitchen = browsedRows.find((entry) => entry.name === 'Kitchenware')
+
     assert.equal(categories(employeeList.body).some((entry) => entry.id === retiredId), false)
     assert.equal(categories(employeeList.body).every((entry) => entry.vendorCount === undefined), true)
     assert.equal(employeeAll.status, 403)
+    assert.equal(browsed.status, 200)
+    assert.equal(browsedRows.some((entry) => entry.id === retiredId), false)
+    assert.equal(browsedRows.every((entry) => typeof entry.vendorCount === 'number' && entry.createdAt === undefined), true)
+    assert.equal(kitchen?.vendorCount, 0)
+    assert.equal((bags?.vendorCount ?? 0) >= 1, true)
+    assert.equal(categories(browsedSearch.body).some((entry) => entry.name === 'Kitchenware'), true)
+    assert.equal(categories(browsedSearch.body).some((entry) => entry.name === 'Bags'), false)
+    assert.equal(browsedInactive.status, 403)
+    assert.equal(employeeStatus.status, 403)
+    assert.equal(employeeEdit.status, 403)
     assert.equal(vendor(edited.body).city, 'Hyderabad')
     assert.equal(vendor(edited.body).categories?.some((entry) => entry.id === retiredId), true)
+    assert.equal(employeeRetain.status, 403)
     assert.equal(retained.status, 200)
+    assert.equal(employeeInactive.status, 403)
     assert.equal(addedInactive.status, 400)
     assert.equal(historicalCategories.some((entry) => entry.name === 'Retired Gifts'), true)
     assert.equal(reactivated.status, 200)
@@ -356,7 +392,6 @@ describe('category management and vendor search', { concurrency: false }, () => 
         companyName: 'Globex Merch',
         contactPerson: 'Rahul Search',
         mobileNumber: '+1 (202) 555-0199',
-        whatsappNumber: '+61 2 9374 4000',
         email: 'buyer@search.test',
         country: 'Searchia',
         state: 'Search State',
@@ -386,8 +421,11 @@ describe('category management and vendor search', { concurrency: false }, () => 
     })
     const byCompany = await send(baseUrl, employee, '/api/v1/vendors?search=glob')
     const byContact = await send(baseUrl, employee, '/api/v1/vendors?search=RAHUL')
+    const globexId = vendor(created.body).id ?? ''
+    await Vendor.updateOne({ _id: globexId }, { $set: { whatsappNumber: '+61 2 9374 4000' } })
     const byPhone = await send(baseUrl, employee, '/api/v1/vendors?search=2025550199')
     const byWhatsapp = await send(baseUrl, employee, '/api/v1/vendors?search=9374%204000')
+    const globexDetails = await send(baseUrl, employee, `/api/v1/vendors/${globexId}`)
     const byEmail = await send(baseUrl, employee, '/api/v1/vendors?search=buyer@search')
     const byCategory = await send(baseUrl, employee, '/api/v1/vendors?search=searchwa')
     const byPlace = await send(baseUrl, employee, '/api/v1/vendors?search=search%20city')
@@ -427,7 +465,12 @@ describe('category management and vendor search', { concurrency: false }, () => 
     assert.deepEqual(names(byCompany), ['Globex Merch'])
     assert.deepEqual(names(byContact), ['Globex Merch'])
     assert.deepEqual(names(byPhone), ['Globex Merch'])
-    assert.deepEqual(names(byWhatsapp), ['Globex Merch'])
+    assert.equal(names(byWhatsapp).includes('Globex Merch'), false)
+    assert.equal(JSON.stringify(globexDetails.body).includes('whatsappNumber'), false)
+    assert.equal(
+      (await Vendor.findById(globexId).select('whatsappNumber').lean<{ whatsappNumber?: string }>())?.whatsappNumber,
+      '+61 2 9374 4000',
+    )
     assert.deepEqual(names(byEmail), ['Globex Merch'])
     assert.deepEqual(names(byCategory), ['Globex Merch'])
     assert.deepEqual(names(byPlace), ['Globex Merch'])

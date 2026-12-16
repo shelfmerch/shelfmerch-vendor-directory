@@ -1,4 +1,4 @@
-﻿.login-field {
+.login-field {
   position: relative;
 }
 
@@ -51,6 +51,13 @@
   background: white;
   min-height: 100dvh;
 }
+@media (max-width: 800px) {
+  .login-layout > section {
+    padding-top: calc(2.5rem + env(safe-area-inset-top));
+    padding-bottom: calc(2.5rem + env(safe-area-inset-bottom));
+    overflow-x: hidden;
+  }
+}
 .login-art {
   display: none;
 }
@@ -59,41 +66,50 @@
     grid-template-columns: max(390px, 37.5%) 1fr;
   }
   .login-art {
-    display: grid;
-    place-items: center;
+    display: block;
+    position: relative;
+    isolation: isolate;
     container-type: size;
-    background: #a1ddff url('/delivery-landscape.png') center 76% / cover no-repeat;
+    background: linear-gradient(#85ccfc, #c9edff 65%);
+  }
+  .login-art::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    z-index: -1;
+    height: min(72.13cqw, 87cqh);
+    background: url('/supplier-warehouse.png') center bottom / 100% 100% no-repeat;
+    mask-image:
+      linear-gradient(transparent, black 14%),
+      radial-gradient(ellipse 67% 48% at 10% 0%, transparent 75%, black);
+    mask-composite: intersect;
   }
   .directory-intro {
-    width: min(23em, 56cqw);
+    margin: 7cqh auto 0;
+    width: min(26em, 84cqw);
+    text-align: center;
     display: grid;
-    gap: 1.25em;
-    padding: 2.3em 2.6em;
-    background: white;
-    color: #282c33;
-    font-size: clamp(14px, min(1.95cqw, 2.1cqh), 18px);
-    line-height: 1.55;
-    box-shadow: 0 4px 16px #16415a0d;
+    gap: 1em;
+    color: #142b40;
+    font-size: clamp(15px, min(2.45cqw, 2.45cqh), 21px);
+    line-height: 1.45;
   }
   .directory-intro h2 {
-    font-size: 1.55em;
-    font-weight: 500;
-    line-height: 1.35;
-    letter-spacing: -0.025em;
-    color: #141619;
+    font-size: 2.25em;
+    font-weight: 600;
+    line-height: 1.16;
+    letter-spacing: -0.04em;
+    color: #0c2135;
   }
-  .directory-intro button {
-    display: flex;
+  .directory-access {
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
+    justify-self: center;
     gap: 0.5em;
-    padding: 0.85em 1em;
-    background: #0873dd;
-    border-radius: 3px;
-    color: white;
+    padding: 0.4em 0.85em;
+    background: #ffffff85;
+    border-radius: 999px;
+    font-size: 0.84em;
     font-weight: 500;
-  }
-  .directory-intro button:hover {
-    background: #065db6;
   }
 }

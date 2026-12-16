@@ -50,14 +50,21 @@ const vendorCounts = async (ids: mongoose.Types.ObjectId[]): Promise<Map<string,
   return new Map(rows.map((row) => [row._id.toString(), row.count]))
 }
 
-const detailed = async (categories: CategoryDocument[]): Promise<CategoryRecord[]> => {
+const withVendorCounts = async (
+  categories: CategoryDocument[],
+  includeTimestamps: boolean,
+): Promise<CategoryRecord[]> => {
   const counts = await vendorCounts(categories.map((category) => category._id))
 
   return categories.map((category) => ({
     ...lightweight(category),
     vendorCount: counts.get(category._id.toString()) ?? 0,
-    createdAt: category.createdAt.toISOString(),
-    updatedAt: category.updatedAt.toISOString(),
+    ...(includeTimestamps
+      ? {
+          createdAt: category.createdAt.toISOString(),
+          updatedAt: category.updatedAt.toISOString(),
+        }
+      : {}),
   }))
 }
 
@@ -111,7 +118,15 @@ export const listCategories = async (query: unknown, role: UserRole): Promise<Ca
   const categories = await Category.find(filter).sort({ name: 1 })
   const administration = role === 'admin' && (input.status !== undefined || input.search !== undefined)
 
-  return administration ? detailed(categories) : categories.map(lightweight)
+  if (administration) {
+    return withVendorCounts(categories, true)
+  }
+
+  if (input.counts) {
+    return withVendorCounts(categories, false)
+  }
+
+  return categories.map(lightweight)
 }
 
 export const createCategory = async (body: unknown): Promise<CategoryRecord> => {
@@ -121,7 +136,7 @@ export const createCategory = async (body: unknown): Promise<CategoryRecord> => 
 
   try {
     const category = await Category.create({ name, isActive: true })
-    const [record] = await detailed([category])
+    const [record] = await withVendorCounts([category], true)
 
     if (!record) {
       throw new AppError('Category not found', 404)
@@ -163,7 +178,7 @@ export const renameCategory = async (id: string, body: unknown): Promise<Categor
     throw error
   }
 
-  const [record] = await detailed([await requireCategory(category._id.toString())])
+  const [record] = await withVendorCounts([await requireCategory(category._id.toString())], true)
 
   if (!record) {
     throw new AppError('Category not found', 404)
@@ -176,7 +191,7 @@ export const updateCategoryStatus = async (id: string, body: unknown): Promise<C
   const input = categoryStatusSchema.parse(body)
   const category = await requireCategory(id)
   await Category.updateOne({ _id: category._id }, { $set: { isActive: input.isActive } })
-  const [record] = await detailed([await requireCategory(category._id.toString())])
+  const [record] = await withVendorCounts([await requireCategory(category._id.toString())], true)
 
   if (!record) {
     throw new AppError('Category not found', 404)

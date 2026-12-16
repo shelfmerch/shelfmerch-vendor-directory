@@ -108,7 +108,6 @@ describe('vendor management', { concurrency: false }, () => {
   let bagsId = ''
   let inactiveCategoryId = ''
   let adminId = ''
-  let employeeId = ''
 
   before(async () => {
     memory = await MongoMemoryServer.create({ instance: { dbName: testDatabaseName } })
@@ -120,7 +119,7 @@ describe('vendor management', { concurrency: false }, () => {
     if (mongoose.connection.name !== testDatabaseName) {
       throw new Error('Refusing to run vendor tests outside the isolated test database')
     }
-    const [apparel, bags, archived, admin, employee] = await Promise.all([
+    const [apparel, bags, archived, admin] = await Promise.all([
       Category.create({ name: 'Apparel', isActive: true }),
       Category.create({ name: 'Bags', isActive: true }),
       Category.create({ name: 'Archived Gifts', isActive: false }),
@@ -150,7 +149,6 @@ describe('vendor management', { concurrency: false }, () => {
     bagsId = bags._id.toString()
     inactiveCategoryId = archived._id.toString()
     adminId = admin._id.toString()
-    employeeId = employee._id.toString()
     const app = createApp()
     server = app.listen(0)
     await once(server, 'listening')
@@ -185,13 +183,12 @@ describe('vendor management', { concurrency: false }, () => {
         moq: 'about 2 dozen',
       },
     })
-    const createdByEmployee = await send(baseUrl, employee.jar, '/api/v1/vendors', {
+    const createdByEmployee = await send(baseUrl, admin.jar, '/api/v1/vendors', {
       method: 'POST',
       body: {
         companyName: 'Employee Supplies',
         contactPerson: 'Rita Cole',
         mobileNumber: '+44 20 7946 0958',
-        whatsappNumber: '+44 20 7946 0958',
         email: 'Sales@Example.com',
         country: 'United Kingdom',
         state: 'England',
@@ -201,7 +198,14 @@ describe('vendor management', { concurrency: false }, () => {
         moq: '50 pieces',
       },
     })
-    const invalidCategory = await send(baseUrl, employee.jar, '/api/v1/vendors', {
+    const employeeCreate = await send(baseUrl, employee.jar, '/api/v1/vendors', {
+      method: 'POST',
+      body: {
+        companyName: 'Employee Supplies',
+        categoryIds: [apparelId],
+      },
+    })
+    const invalidCategory = await send(baseUrl, admin.jar, '/api/v1/vendors', {
       method: 'POST',
       body: {
         companyName: 'Bad Category',
@@ -210,7 +214,7 @@ describe('vendor management', { concurrency: false }, () => {
         categoryIds: ['not-an-id'],
       },
     })
-    const missingCategory = await send(baseUrl, employee.jar, '/api/v1/vendors', {
+    const missingCategory = await send(baseUrl, admin.jar, '/api/v1/vendors', {
       method: 'POST',
       body: {
         companyName: 'Missing Category',
@@ -219,7 +223,7 @@ describe('vendor management', { concurrency: false }, () => {
         categoryIds: ['507f1f77bcf86cd799439011'],
       },
     })
-    const inactiveCategory = await send(baseUrl, employee.jar, '/api/v1/vendors', {
+    const inactiveCategory = await send(baseUrl, admin.jar, '/api/v1/vendors', {
       method: 'POST',
       body: {
         companyName: 'Inactive Category',
@@ -228,7 +232,7 @@ describe('vendor management', { concurrency: false }, () => {
         categoryIds: [inactiveCategoryId],
       },
     })
-    const protectedFields = await send(baseUrl, employee.jar, '/api/v1/vendors', {
+    const protectedFields = await send(baseUrl, admin.jar, '/api/v1/vendors', {
       method: 'POST',
       body: {
         companyName: 'Protected Fields',
@@ -251,20 +255,22 @@ describe('vendor management', { concurrency: false }, () => {
     assert.equal(vendor(createdByAdmin.body).contactPerson, null)
     assert.equal(vendor(createdByAdmin.body).createdBy?.id, adminId)
     assert.equal(createdByEmployee.status, 201)
+    assert.equal(employeeCreate.status, 403)
     assert.equal(employeeRecord.email, 'sales@example.com')
     assert.equal(employeeRecord.mobileNumber, '+44 20 7946 0958')
     assert.deepEqual(
       employeeRecord.categories?.map((category) => category.name),
       ['Apparel', 'Bags'],
     )
-    assert.equal(employeeRecord.createdBy?.id, employeeId)
-    assert.equal(employeeRecord.createdBy?.name, 'Employee Example')
+    assert.equal(employeeRecord.createdBy?.id, adminId)
+    assert.equal(employeeRecord.createdBy?.name, 'Admin Example')
     assert.equal(invalidCategory.status, 400)
     assert.equal(missingCategory.status, 400)
     assert.equal(inactiveCategory.status, 400)
     assert.equal(protectedFields.status, 400)
     assert.equal(serialized.includes('passwordHash'), false)
     assert.equal(serialized.includes('$argon2'), false)
+    assert.equal(serialized.includes('whatsappNumber'), false)
   })
 
   it('lists the same vendors for every employee', async () => {
@@ -306,12 +312,16 @@ describe('vendor management', { concurrency: false }, () => {
     assert.equal(missing.status, 404)
   })
 
-  it('lets any employee update a shared vendor without changing its creator or status', async () => {
+  it('lets an administrator update a shared vendor and rejects employee edits', async () => {
     const admin = await login(baseUrl, 'admin@example.com', adminPassword)
     const employee = await login(baseUrl, 'employee@example.com', employeePassword)
     const listed = await send(baseUrl, employee.jar, '/api/v1/vendors?limit=100')
     const original = vendors(listed.body).find((entry) => entry.companyName === 'Admin Supplies')
-    const updated = await send(baseUrl, employee.jar, `/api/v1/vendors/${original?.id}`, {
+    const employeeUpdate = await send(baseUrl, employee.jar, `/api/v1/vendors/${original?.id}`, {
+      method: 'PATCH',
+      body: { city: 'Austin', contactPerson: 'Alex Kim' },
+    })
+    const updated = await send(baseUrl, admin.jar, `/api/v1/vendors/${original?.id}`, {
       method: 'PATCH',
       body: { city: 'Austin', contactPerson: 'Alex Kim' },
     })
@@ -329,11 +339,12 @@ describe('vendor management', { concurrency: false }, () => {
     })
     const record = vendor(cleared.body)
 
+    assert.equal(employeeUpdate.status, 403)
     assert.equal(updated.status, 200)
     assert.equal(vendor(updated.body).city, 'Austin')
     assert.equal(vendor(updated.body).companyName, 'Admin Supplies')
     assert.equal(vendor(updated.body).createdBy?.id, adminId)
-    assert.equal(vendor(updated.body).updatedBy?.id, employeeId)
+    assert.equal(vendor(updated.body).updatedBy?.id, adminId)
     assert.equal(cleared.status, 200)
     assert.equal(record.contactPerson, null)
     assert.equal(record.city, 'Austin')
@@ -376,7 +387,7 @@ describe('vendor management', { concurrency: false }, () => {
     assert.equal(vendors(inactiveList.body).some((entry) => entry.id === original?.id), true)
     assert.equal(reactivated.status, 200)
     assert.equal(vendor(reactivated.body).status, 'active')
-    assert.equal(vendor(reactivated.body).createdBy?.id, employeeId)
+    assert.equal(vendor(reactivated.body).createdBy?.id, adminId)
   })
 
   it('warns about possible duplicates without blocking them', async () => {

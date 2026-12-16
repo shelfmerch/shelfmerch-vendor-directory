@@ -1,12 +1,12 @@
 import { notify } from '@/lib/feedback'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { CircleArrowRight, Eye, EyeOff } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { SessionScreen } from '@/components/SessionScreen'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/useAuth'
 import { ApiError } from '@/services/api'
-import './login.css'
+import { AuthLayout } from '@/components/AuthLayout'
 import { emailStatus } from '@/services/employees'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -89,7 +89,7 @@ export function LoginPage() {
     }
 
     return (
-      <LoginLayout title="Vendor Directory">
+      <AuthLayout title="Vendor Directory">
         {notice ? <p className="text-sm">{notice}</p> : null}
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
           This browser is signed in as {employee.name}. Sign out of this browser to continue.
@@ -108,7 +108,7 @@ export function LoginPage() {
         >
           {signingOut ? 'Signing out' : 'Sign out and continue'}
         </Button>
-      </LoginLayout>
+      </AuthLayout>
     )
   }
 
@@ -155,7 +155,7 @@ export function LoginPage() {
   }
 
   return (
-    <LoginLayout title="Welcome back">
+    <AuthLayout title="Welcome back">
       {notice && (
         <p role="status" className="mb-5 text-sm">
           {notice}
@@ -219,72 +219,6 @@ export function LoginPage() {
           Forgot your password?
         </Link>
       )}
-    </LoginLayout>
-  )
-}
-
-function LoginLayout({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <main className="login-layout">
-      <section className="grid place-items-center px-6 py-10">
-        <div className="w-full max-w-[380px]">
-          <img
-            src="/shelfmerch.png"
-            alt="ShelfMerch"
-            width="236"
-            className="mx-auto mb-12 max-w-[72%]"
-          />
-          <h1 className="mb-8 text-center text-3xl font-semibold tracking-[-0.04em] sm:text-[32px]">
-            {title}
-          </h1>
-          {children}
-          <footer className="mt-10 text-center text-xs leading-5 text-neutral-500">
-            <p>&copy; {new Date().getFullYear()} ShelfMerch. All rights reserved.</p>
-            <div className="mt-1 flex justify-center gap-3 underline-offset-2">
-              <a
-                className="underline hover:text-black"
-                href="https://shelfmerch.com/terms-of-conditions"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Terms of Service
-              </a>
-              <span aria-hidden="true">&middot;</span>
-              <a
-                className="underline hover:text-black"
-                href="https://shelfmerch.com/privacy-policy"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Privacy Policy
-              </a>
-            </div>
-          </footer>
-        </div>
-      </section>
-      <aside className="login-art">
-        <div className="directory-intro">
-          <h2>
-            All your vendors, <br />
-            in one place
-          </h2>
-          <p>Search the ShelfMerch directory by supplier name, category or location.</p>
-          <p>Open a vendor profile to find a contact person, phone number and email address.</p>
-          <p className="font-semibold">For ShelfMerch employees only.</p>
-          <button
-            type="button"
-            onClick={() =>
-              document
-                .querySelector<HTMLElement>(
-                  '.login-layout section input, .login-layout section button',
-                )
-                ?.focus()
-            }
-          >
-            Log in to get started <CircleArrowRight size={17} aria-hidden="true" />
-          </button>
-        </div>
-      </aside>
-    </main>
+    </AuthLayout>
   )
 }

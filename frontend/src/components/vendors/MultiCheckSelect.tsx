@@ -1,3 +1,4 @@
+import { FloatingField } from '@/components/ui/FloatingField'
 import { Check, ChevronDown } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useMemo, useState } from 'react'
@@ -16,6 +17,9 @@ type Props = {
   onChange: (values: string[]) => void
   invalid?: boolean
   disabled?: boolean
+  label?: string
+  required?: boolean
+  error?: string | null
 }
 
 export function MultiCheckSelect({
@@ -26,7 +30,11 @@ export function MultiCheckSelect({
   onChange,
   invalid,
   disabled,
+  label,
+  required,
+  error,
 }: Props) {
+  const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const selected = useMemo(() => new Set(values), [values])
   const filtered = useMemo(() => {
@@ -35,7 +43,7 @@ export function MultiCheckSelect({
   }, [options, query])
   const summary =
     values.length === 0
-      ? placeholder
+      ? ''
       : values.length === 1
         ? (options.find((option) => option.value === values[0])?.label ?? '1 selected')
         : `${values.length} selected`
@@ -44,34 +52,63 @@ export function MultiCheckSelect({
     onChange(selected.has(value) ? values.filter((item) => item !== value) : [...values, value])
   }
 
+  const trigger = (
+    <Popover.Trigger
+      id={id}
+      type="button"
+      disabled={disabled}
+      aria-invalid={invalid || Boolean(error) || undefined}
+      aria-labelledby={label && id ? `${id}-label ${id}-value` : undefined}
+      className={
+        label
+          ? 'float-control flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed'
+          : 'directory-control flex w-full items-center justify-between gap-3 px-3 text-left disabled:opacity-60'
+      }
+    >
+      <span
+        id={label && id ? `${id}-value` : undefined}
+        className={values.length === 0 && !label ? 'min-w-0 flex-1 truncate text-neutral-500' : 'min-w-0 flex-1 truncate'}
+      >
+        {label ? summary : summary || placeholder}
+      </span>
+      <ChevronDown size={16} className="shrink-0 text-neutral-500" />
+    </Popover.Trigger>
+  )
+
   return (
     <Popover.Root
-      onOpenChange={(open) => {
-        if (!open) setQuery('')
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (!next) setQuery('')
       }}
     >
-      <Popover.Trigger
-        id={id}
-        type="button"
-        disabled={disabled}
-        aria-invalid={invalid || undefined}
-        className="directory-control flex w-full items-center justify-between gap-3 px-3 text-left disabled:opacity-60"
-      >
-        <span className={values.length === 0 ? 'truncate text-neutral-500' : 'truncate'}>{summary}</span>
-        <ChevronDown size={16} className="shrink-0 text-neutral-500" />
-      </Popover.Trigger>
+      {label && id ? (
+        <FloatingField
+          id={id}
+          label={label}
+          required={required}
+          error={error}
+          invalid={invalid}
+          floated={open || values.length > 0}
+        >
+          {trigger}
+        </FloatingField>
+      ) : (
+        trigger
+      )}
       <Popover.Portal>
         <Popover.Content
           align="start"
           sideOffset={5}
           collisionPadding={10}
-          className="z-50 flex max-h-80 w-[var(--radix-popover-trigger-width)] min-w-56 flex-col overflow-hidden rounded-lg border bg-white p-1 text-sm shadow-[0_4px_16px_#00000012]"
+          className="z-[80] flex max-h-80 w-[var(--radix-popover-trigger-width)] min-w-56 flex-col overflow-hidden rounded-lg border bg-white p-1 text-sm shadow-[0_4px_16px_#00000012]"
         >
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search"
-            aria-label={placeholder}
+            aria-label={label ? `Search ${label}` : placeholder}
             className="mx-1 mt-1 mb-1 h-9 rounded-md border px-2"
           />
           <div className="overflow-y-auto">

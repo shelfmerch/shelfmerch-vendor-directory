@@ -480,7 +480,7 @@ export const deliverPasswordReset = async (
   }
 
   const token = createOpaqueToken()
-  await PasswordReset.create({
+  const reset = await PasswordReset.create({
     userId: user._id,
     tokenHash: hashToken(token),
     expiresAt: new Date(Date.now() + passwordResetTtlMs),
@@ -492,8 +492,10 @@ export const deliverPasswordReset = async (
   }
 
   const message = buildPasswordResetEmail({
+    name: user.name,
+    email: user.email,
     link: passwordResetLink(token),
-    minutes: 30,
+    expiresAt: reset.expiresAt,
   })
   const delivery = await sendMail({ to: user.email, ...message })
 

@@ -1,3 +1,4 @@
+import { AuthLayout } from '@/components/AuthLayout'
 import { notify } from '@/lib/feedback'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
@@ -29,39 +30,50 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-background px-5 py-12 text-foreground">
-      <div className="w-full max-w-md">
-        <img src="/shelfmerch.png" alt="ShelfMerch" width="146" className="mix-blend-multiply" />
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight">Reset password</h1>
-        <section className="mt-8 rounded-xl border border-border bg-white p-6 shadow-sm sm:p-8">
-          <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
-            <label className="block text-sm font-medium" htmlFor="reset-email">
-              Work email
-              <input
-                id="reset-email"
-                type="email"
-                autoComplete="username"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                className="mt-2 h-11 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none"
-              />
-            </label>
-            {message ? <p className="text-sm">{message}</p> : null}
-            {error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
-            <Button type="submit" className="h-11 w-full" busy={submitting}>
-              {submitting ? 'Sending' : 'Send reset link'}
-            </Button>
-          </form>
-        </section>
-        <Link to="/login" className="mt-6 inline-block text-sm text-muted-foreground">
-          Back to sign in
-        </Link>
-      </div>
-    </main>
+    <AuthLayout title="Forgot password?">
+      <p className="-mt-4 mb-6 text-center text-sm leading-6 text-neutral-600">
+        Enter your work email to get a password reset link.
+      </p>
+      <form onSubmit={onSubmit}>
+        <div className="login-field">
+          <input
+            id="reset-email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            inputMode="email"
+            placeholder=" "
+            required
+            disabled={submitting}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+          <label htmlFor="reset-email">Work email</label>
+        </div>
+        {message && (
+          <p role="status" className="mt-4 text-sm">
+            {message}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="mt-4 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Button
+          type="submit"
+          className="mt-6 h-11 w-full rounded-[10px] bg-[#1c1c1c] text-[15px] font-semibold"
+          busy={submitting}
+        >
+          {submitting ? 'Sending...' : 'Send reset link'}
+        </Button>
+      </form>
+      <Link
+        to="/login"
+        className="mx-auto mt-4 block w-fit text-sm text-neutral-600 underline underline-offset-2 hover:text-black"
+      >
+        Back to sign in
+      </Link>
+    </AuthLayout>
   )
 }

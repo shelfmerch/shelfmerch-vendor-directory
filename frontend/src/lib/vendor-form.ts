@@ -10,17 +10,13 @@ export type VendorFormValues = {
   moq: string
   contactPerson: string
   mobileNumber: string
-  whatsappNumber: string
-  whatsappSame: boolean
-  email: string
   alternateContactPerson: string
   alternateMobileNumber: string
+  email: string
   country: string
   state: string
   city: string
   address: string
-  groupName: string
-  groupLink: string
   bankDetails: string
 }
 
@@ -33,17 +29,13 @@ export const emptyVendorForm = (): VendorFormValues => ({
   moq: '',
   contactPerson: '',
   mobileNumber: '',
-  whatsappNumber: '',
-  whatsappSame: false,
-  email: '',
   alternateContactPerson: '',
   alternateMobileNumber: '',
+  email: '',
   country: '',
   state: '',
   city: '',
   address: '',
-  groupName: '',
-  groupLink: '',
   bankDetails: '',
 })
 
@@ -83,12 +75,7 @@ export const isSafeHttpUrl = (value: string, maxLength: number): boolean => {
   }
 }
 
-export const phoneDigits = (value: string): string => value.replace(/\D/g, '')
-
 export function valuesFromVendor(vendor: Vendor): VendorFormValues {
-  const whatsappSame =
-    vendor.whatsappNumber !== null && vendor.whatsappNumber === vendor.mobileNumber
-
   return {
     companyName: vendor.companyName,
     taxRegistrationNumber: vendor.taxRegistrationNumber ?? '',
@@ -98,29 +85,22 @@ export function valuesFromVendor(vendor: Vendor): VendorFormValues {
     moq: vendor.moq ?? '',
     contactPerson: vendor.contactPerson ?? '',
     mobileNumber: vendor.mobileNumber ?? '',
-    whatsappNumber: whatsappSame ? '' : (vendor.whatsappNumber ?? ''),
-    whatsappSame,
-    email: vendor.email ?? '',
     alternateContactPerson: vendor.alternateContactPerson ?? '',
     alternateMobileNumber: vendor.alternateMobileNumber ?? '',
+    email: vendor.email ?? '',
     country: vendor.country ?? '',
     state: vendor.state ?? '',
     city: vendor.city ?? '',
     address: vendor.address ?? '',
-    groupName: vendor.groupName ?? '',
-    groupLink: vendor.groupLink ?? '',
     bankDetails: vendor.bankDetails ?? '',
   }
 }
-
-const whatsappValue = (values: VendorFormValues): string =>
-  values.whatsappSame ? values.mobileNumber.trim() : values.whatsappNumber.trim()
 
 export function validateVendorForm(values: VendorFormValues): Record<string, string> {
   const errors: Record<string, string> = {}
   const companyName = values.companyName.trim()
   const mobileNumber = values.mobileNumber.trim()
-  const whatsappNumber = whatsappValue(values)
+  const alternateMobileNumber = values.alternateMobileNumber.trim()
   const email = values.email.trim()
 
   if (!companyName) {
@@ -149,6 +129,10 @@ export function validateVendorForm(values: VendorFormValues): Record<string, str
     errors.contactPerson = 'Use 200 characters or fewer.'
   }
 
+  if (values.alternateContactPerson.trim().length > 150) {
+    errors.alternateContactPerson = 'Use 150 characters or fewer.'
+  }
+
   if (values.taxRegistrationNumber.trim().length > 100) {
     errors.taxRegistrationNumber = 'Use 100 characters or fewer.'
   } else if (values.taxRegistrationNumber.trim() && !/\p{L}|\p{N}/u.test(values.taxRegistrationNumber)) {
@@ -159,16 +143,8 @@ export function validateVendorForm(values: VendorFormValues): Record<string, str
     errors.mobileNumber = 'Enter one or more international phone numbers, separated by commas.'
   }
 
-  if (whatsappNumber && !isPhoneList(whatsappNumber, 200)) {
-    errors.whatsappNumber = 'Enter one or more international phone numbers, separated by commas.'
-  }
-
-  if (values.alternateContactPerson.trim().length > 150) {
-    errors.alternateContactPerson = 'Use 150 characters or fewer.'
-  }
-
-  if (values.alternateMobileNumber.trim() && !isPhoneList(values.alternateMobileNumber, 50)) {
-    errors.alternateMobileNumber = 'Enter an international phone number.'
+  if (alternateMobileNumber && !isPhoneList(alternateMobileNumber, 200)) {
+    errors.alternateMobileNumber = 'Enter one or more international phone numbers, separated by commas.'
   }
 
   if (email && !emailPattern.test(email)) {
@@ -177,14 +153,6 @@ export function validateVendorForm(values: VendorFormValues): Record<string, str
 
   if (values.country.trim().length > 100) {
     errors.country = 'Use 100 characters or fewer.'
-  }
-
-  if (values.groupName.trim().length > 200) {
-    errors.groupName = 'Use 200 characters or fewer.'
-  }
-
-  if (values.groupLink.trim() && !isSafeHttpUrl(values.groupLink, 2048)) {
-    errors.groupLink = 'Enter an http or https link.'
   }
 
   if (values.bankDetails.trim().length > 2000) {
@@ -218,10 +186,9 @@ export function createVendorPayload(values: VendorFormValues, includeBankDetails
     taxRegistrationNumber: textOrUndefined(values.taxRegistrationNumber),
     contactPerson: textOrUndefined(values.contactPerson),
     mobileNumber: textOrUndefined(values.mobileNumber),
-    whatsappNumber: textOrUndefined(whatsappValue(values)),
-    email: textOrUndefined(values.email),
     alternateContactPerson: textOrUndefined(values.alternateContactPerson),
     alternateMobileNumber: textOrUndefined(values.alternateMobileNumber),
+    email: textOrUndefined(values.email),
     country: textOrUndefined(values.country),
     state: textOrUndefined(values.state),
     city: textOrUndefined(values.city),
@@ -229,8 +196,6 @@ export function createVendorPayload(values: VendorFormValues, includeBankDetails
     productsOffered: textOrUndefined(values.productsOffered),
     productLink: textOrUndefined(values.productLink),
     moq: textOrUndefined(values.moq),
-    groupName: textOrUndefined(values.groupName),
-    groupLink: textOrUndefined(values.groupLink),
     ...(includeBankDetails ? { bankDetails: textOrUndefined(values.bankDetails) } : {}),
   }
 }
@@ -278,10 +243,9 @@ export function updateVendorPayload(
   assignOptional(body, 'taxRegistrationNumber', vendor.taxRegistrationNumber, values.taxRegistrationNumber)
   assignOptional(body, 'contactPerson', vendor.contactPerson, values.contactPerson)
   assignOptional(body, 'mobileNumber', vendor.mobileNumber, values.mobileNumber)
-  assignOptional(body, 'whatsappNumber', vendor.whatsappNumber, whatsappValue(values))
-  assignOptional(body, 'email', vendor.email, values.email)
   assignOptional(body, 'alternateContactPerson', vendor.alternateContactPerson, values.alternateContactPerson)
   assignOptional(body, 'alternateMobileNumber', vendor.alternateMobileNumber, values.alternateMobileNumber)
+  assignOptional(body, 'email', vendor.email, values.email)
   assignOptional(body, 'country', vendor.country, values.country)
   assignOptional(body, 'state', vendor.state, values.state)
   assignOptional(body, 'city', vendor.city, values.city)
@@ -289,8 +253,6 @@ export function updateVendorPayload(
   assignOptional(body, 'productsOffered', vendor.productsOffered, values.productsOffered)
   assignOptional(body, 'productLink', vendor.productLink, values.productLink)
   assignOptional(body, 'moq', vendor.moq, values.moq)
-  assignOptional(body, 'groupName', vendor.groupName, values.groupName)
-  assignOptional(body, 'groupLink', vendor.groupLink, values.groupLink)
 
   if (includeBankDetails && vendor.bankDetailsState !== 'locked') {
     assignOptional(body, 'bankDetails', vendor.bankDetails, values.bankDetails)

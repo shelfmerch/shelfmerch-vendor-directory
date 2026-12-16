@@ -71,7 +71,12 @@ const send = async (
   })
   storeCookies(jar, response)
   const text = await response.text()
-  return { status: response.status, body: text ? (JSON.parse(text) as ApiBody) : {}, text }
+  return {
+    status: response.status,
+    body: text ? (JSON.parse(text) as ApiBody) : {},
+    text,
+    headers: response.headers,
+  }
 }
 
 const login = async (baseUrl: string, email: string, password: string) => {
@@ -155,16 +160,12 @@ describe('vendor business profile', { concurrency: false }, () => {
         mobileNumber: '0091-9876543210 / +44 20 7946 0958',
         taxRegistrationNumber: 'GB 123 4567 89',
         productsOffered: 'T-shirts, Polo shirts, Hoodies and Jackets',
-        alternateContactPerson: 'Second Owner',
-        alternateMobileNumber: '+1 (415) 555-0199',
-        groupName: 'Sourcing Desk',
         productLink: 'https://example.com/catalog',
-        groupLink: 'https://chat.whatsapp.com/invite-example',
       },
     })
     const cleared = await send(baseUrl, admin, `/api/v1/vendors/${id}`, {
       method: 'PATCH',
-      body: { mobileNumber: null, country: '', productsOffered: null, groupName: '' },
+      body: { mobileNumber: null, country: '', productsOffered: null, productLink: '' },
     })
     const saved = record(filled.body)
     const empty = record(cleared.body)
@@ -179,7 +180,7 @@ describe('vendor business profile', { concurrency: false }, () => {
     assert.equal(empty.mobileNumber, null)
     assert.equal(empty.country, null)
     assert.equal(empty.productsOffered, null)
-    assert.equal(empty.groupName, null)
+    assert.equal(empty.productLink, null)
     assert.equal(empty.taxRegistrationNumber, 'GB 123 4567 89')
     assert.deepEqual(
       (saved.categories as Array<{ id: string }>).map((category) => category.id),
@@ -202,7 +203,7 @@ describe('vendor business profile', { concurrency: false }, () => {
       body: {
         companyName: 'Data Link',
         categoryIds: [apparelId],
-        groupLink: 'data:text/html,hello',
+        productLink: 'data:text/html,hello',
       },
     })
     const tax = await send(baseUrl, admin, '/api/v1/vendors', {
@@ -213,48 +214,77 @@ describe('vendor business profile', { concurrency: false }, () => {
       method: 'POST',
       body: { companyName: 'Bad Phone', categoryIds: [apparelId], mobileNumber: 'call the office' },
     })
+    const retired = await send(baseUrl, admin, '/api/v1/vendors', {
+      method: 'POST',
+      body: { companyName: 'Retired Group', categoryIds: [apparelId], groupName: 'Sourcing Desk' },
+    })
+    const alternate = await send(baseUrl, admin, '/api/v1/vendors', {
+      method: 'POST',
+      body: {
+        companyName: 'Alternate Contact Vendor',
+        categoryIds: [apparelId],
+        alternateContactPerson: 'Second Owner',
+        alternateMobileNumber: '+1 (415) 555-0199, +1 (415) 555-0100',
+      },
+    })
+    const whatsapp = await send(baseUrl, admin, '/api/v1/vendors', {
+      method: 'POST',
+      body: {
+        companyName: 'Retired WhatsApp',
+        categoryIds: [apparelId],
+        whatsappNumber: '+61 2 9374 4000',
+      },
+    })
 
     assert.equal(scriptLink.status, 400)
     assert.equal(dataLink.status, 400)
     assert.equal(tax.status, 400)
     assert.equal(phone.status, 400)
+    assert.equal(retired.status, 400)
+    assert.equal(alternate.status, 201)
+    assert.equal(record(alternate.body).alternateContactPerson, 'Second Owner')
+    assert.equal(record(alternate.body).alternateMobileNumber, '+1 (415) 555-0199, +1 (415) 555-0100')
+    assert.equal(whatsapp.status, 400)
   })
 
-  it('searches products, alternate contacts, groups, and tax numbers, and ignores missing contact duplicates', async () => {
+  it('searches products, contacts, and tax numbers, and ignores missing contact duplicates', async () => {
+    const admin = await login(baseUrl, 'profile-admin@example.com', adminPassword)
     const employee = await login(baseUrl, 'profile-employee@example.com', employeePassword)
-    const first = await send(baseUrl, employee, '/api/v1/vendors', {
+    const rejected = await send(baseUrl, employee, '/api/v1/vendors', {
+      method: 'POST',
+      body: { companyName: 'Employee Cannot Create', categoryIds: [apparelId] },
+    })
+    const first = await send(baseUrl, admin, '/api/v1/vendors', {
       method: 'POST',
       body: {
         companyName: 'Textile House',
         categoryIds: [apparelId],
         productsOffered: 'T-shirts, Polo shirts, Hoodies and Jackets',
-        alternateContactPerson: 'Meera Nair',
-        groupName: 'Apparel Buyers',
+        contactPerson: 'Meera Nair',
         taxRegistrationNumber: '29ABCDE1234F1Z5',
       },
     })
-    const second = await send(baseUrl, employee, '/api/v1/vendors', {
+    const second = await send(baseUrl, admin, '/api/v1/vendors', {
       method: 'POST',
       body: { companyName: 'Another Textile', categoryIds: [apparelId] },
     })
     const hoodies = await send(baseUrl, employee, '/api/v1/vendors?search=hoodies&limit=100')
-    const alternate = await send(baseUrl, employee, '/api/v1/vendors?search=meera&limit=100')
-    const group = await send(baseUrl, employee, '/api/v1/vendors?search=apparel%20buyers&limit=100')
+    const contact = await send(baseUrl, employee, '/api/v1/vendors?search=meera&limit=100')
     const tax = await send(baseUrl, employee, '/api/v1/vendors?search=29ABCDE1234F1Z5&limit=100')
     const names = (body: ApiBody) =>
       (body.data as Array<{ companyName: string }>).map((entry) => entry.companyName)
 
+    assert.equal(rejected.status, 403)
     assert.equal(first.status, 201)
     assert.equal(second.status, 201)
     assert.deepEqual(first.body.warnings?.duplicates ?? [], [])
     assert.equal(names(hoodies.body).includes('Textile House'), true)
     assert.equal(names(hoodies.body).includes('Another Textile'), false)
-    assert.equal(names(alternate.body).includes('Textile House'), true)
-    assert.equal(names(group.body).includes('Textile House'), true)
+    assert.equal(names(contact.body).includes('Textile House'), true)
     assert.equal(names(tax.body).includes('Textile House'), true)
   })
 
-  it('keeps bank details administrator-only and encrypted', async () => {
+  it('keeps bank details encrypted and readable by active employees', async () => {
     const admin = await login(baseUrl, 'profile-admin@example.com', adminPassword)
     const employee = await login(baseUrl, 'profile-employee@example.com', employeePassword)
     const created = await send(baseUrl, admin, '/api/v1/vendors', {
@@ -269,6 +299,9 @@ describe('vendor business profile', { concurrency: false }, () => {
     const listed = await send(baseUrl, employee, '/api/v1/vendors?search=Secure%20Payments&limit=20')
     const employeeDetail = await send(baseUrl, employee, `/api/v1/vendors/${id}`)
     const adminDetail = await send(baseUrl, admin, `/api/v1/vendors/${id}`)
+    const employeeReveal = await send(baseUrl, employee, `/api/v1/vendors/${id}/bank-details`)
+    const adminReveal = await send(baseUrl, admin, `/api/v1/vendors/${id}/bank-details`)
+    const anonymousReveal = await send(baseUrl, cookieJar(), `/api/v1/vendors/${id}/bank-details`)
     const searched = await send(baseUrl, admin, `/api/v1/vendors?search=${encodeURIComponent('884422')}&limit=20`)
     const employeeWrite = await send(baseUrl, employee, `/api/v1/vendors/${id}`, {
       method: 'PATCH',
@@ -278,6 +311,9 @@ describe('vendor business profile', { concurrency: false }, () => {
       method: 'PATCH',
       body: { city: 'Surat' },
     })
+    await User.updateOne({ email: 'profile-employee@example.com' }, { isActive: false })
+    const inactiveReveal = await send(baseUrl, employee, `/api/v1/vendors/${id}/bank-details`)
+    await User.updateOne({ email: 'profile-employee@example.com' }, { isActive: true })
     const afterEmployee = await send(baseUrl, admin, `/api/v1/vendors/${id}`)
     const stored = await Vendor.findById(id).select('bankDetailsCipher').lean<{ bankDetailsCipher?: string }>()
     const cleared = await send(baseUrl, admin, `/api/v1/vendors/${id}`, {
@@ -285,6 +321,7 @@ describe('vendor business profile', { concurrency: false }, () => {
       body: { bankDetails: null },
     })
     const clearedDetail = await send(baseUrl, admin, `/api/v1/vendors/${id}`)
+    const clearedReveal = await send(baseUrl, admin, `/api/v1/vendors/${id}/bank-details`)
     const csrf = await send(baseUrl, admin, `/api/v1/vendors/${id}`, {
       method: 'PATCH',
       csrf: false,
@@ -295,20 +332,33 @@ describe('vendor business profile', { concurrency: false }, () => {
     assert.equal(JSON.stringify(created.body).includes('bankDetails'), false)
     assert.equal(JSON.stringify(listed.body).includes(bankText), false)
     assert.equal(JSON.stringify(listed.body).includes('bankDetails'), false)
-    assert.equal(JSON.stringify(employeeDetail.body).includes('bankDetails'), false)
-    assert.equal(record(adminDetail.body).bankDetails, bankText)
+    assert.equal(JSON.stringify(employeeDetail.body).includes(bankText), false)
+    assert.equal(JSON.stringify(adminDetail.body).includes(bankText), false)
+    assert.equal(record(employeeDetail.body).bankDetails, undefined)
+    assert.equal(record(adminDetail.body).bankDetails, undefined)
+    assert.equal(record(employeeDetail.body).bankDetailsState, 'available')
     assert.equal(record(adminDetail.body).bankDetailsState, 'available')
+    assert.equal(employeeReveal.status, 200)
+    assert.equal(adminReveal.status, 200)
+    assert.equal(record(employeeReveal.body).bankDetails, bankText)
+    assert.equal(record(adminReveal.body).bankDetails, bankText)
+    assert.equal(employeeReveal.headers.get('cache-control'), 'no-store')
+    assert.equal(JSON.stringify(employeeReveal.body).includes('bankDetailsCipher'), false)
+    assert.equal(anonymousReveal.status, 401)
+    assert.equal(inactiveReveal.status, 401)
     assert.equal(searched.body.pagination?.total, 0)
     assert.equal(employeeWrite.status, 403)
-    assert.equal(ordinary.status, 200)
-    assert.equal(record(afterEmployee.body).bankDetails, bankText)
-    assert.equal(record(afterEmployee.body).city, 'Surat')
-    assert.equal(record(ordinary.body).companyName, 'Secure Payments')
+    assert.equal(ordinary.status, 403)
+    assert.equal(record(afterEmployee.body).companyName, 'Secure Payments')
+    assert.equal(record(afterEmployee.body).city, null)
+    assert.equal(record(employeeReveal.body).bankDetails, bankText)
     assert.ok(stored?.bankDetailsCipher)
     assert.equal(stored.bankDetailsCipher?.includes(bankText), false)
     assert.equal(cleared.status, 200)
-    assert.equal(record(clearedDetail.body).bankDetails, null)
+    assert.equal(record(clearedDetail.body).bankDetails, undefined)
     assert.equal(record(clearedDetail.body).bankDetailsState, 'empty')
+    assert.equal(record(clearedReveal.body).bankDetails, null)
+    assert.equal(record(clearedReveal.body).bankDetailsState, 'empty')
     assert.equal(csrf.status, 403)
   })
 
@@ -338,12 +388,14 @@ describe('vendor business profile', { concurrency: false }, () => {
   })
 
   it('reads an older vendor record and keeps its category and document', async () => {
+    const admin = await login(baseUrl, 'profile-admin@example.com', adminPassword)
     const employee = await login(baseUrl, 'profile-employee@example.com', employeePassword)
     const legacyId = new mongoose.Types.ObjectId()
     await Vendor.collection.insertOne({
       _id: legacyId,
       companyName: 'Legacy Sheet Vendor',
       mobileNumber: '+919800000777',
+      whatsappNumber: '+61 2 9374 4000',
       country: 'India',
       categoryIds: [new mongoose.Types.ObjectId(apparelId)],
       status: 'active',
@@ -362,24 +414,37 @@ describe('vendor business profile', { concurrency: false }, () => {
       uploadedBy: adminId,
     })
     const details = await send(baseUrl, employee, `/api/v1/vendors/${legacyId.toString()}`)
-    const edited = await send(baseUrl, employee, `/api/v1/vendors/${legacyId.toString()}`, {
+    const rejected = await send(baseUrl, employee, `/api/v1/vendors/${legacyId.toString()}`, {
+      method: 'PATCH',
+      body: { productsOffered: 'Caps' },
+    })
+    const edited = await send(baseUrl, admin, `/api/v1/vendors/${legacyId.toString()}`, {
       method: 'PATCH',
       body: { productsOffered: 'Caps' },
     })
     const documents = await DocumentModel.countDocuments({ vendorId: legacyId })
-    const saved = await Vendor.findById(legacyId).select('categoryIds productsOffered').lean<{
+    const saved = await Vendor.findById(legacyId).select('categoryIds productsOffered whatsappNumber').lean<{
       categoryIds: mongoose.Types.ObjectId[]
       productsOffered?: string
+      whatsappNumber?: string
     }>()
+    const hiddenWhatsapp = await send(baseUrl, employee, '/api/v1/vendors?search=9374%204000')
+    const foundMobile = await send(baseUrl, employee, '/api/v1/vendors?search=9800000777')
+    const listedNames = (body: ApiBody) =>
+      (Array.isArray(body.data) ? body.data : []).map((item) => String(item.companyName ?? ''))
 
     assert.equal(details.status, 200)
     assert.equal(record(details.body).productsOffered, null)
-    assert.equal(record(details.body).groupLink, null)
     assert.equal(record(details.body).mobileNumber, '+919800000777')
+    assert.equal(JSON.stringify(details.body).includes('whatsappNumber'), false)
+    assert.equal(rejected.status, 403)
     assert.equal(edited.status, 200)
     assert.equal(documents, 1)
     assert.equal(saved?.productsOffered, 'Caps')
+    assert.equal(saved?.whatsappNumber, '+61 2 9374 4000')
     assert.equal(saved?.categoryIds[0]?.toString(), apparelId)
+    assert.equal(listedNames(hiddenWhatsapp.body).includes('Legacy Sheet Vendor'), false)
+    assert.equal(listedNames(foundMobile.body).includes('Legacy Sheet Vendor'), true)
   })
 
   it('redacts bank details and prepares the spreadsheet categories without seeding a database', () => {

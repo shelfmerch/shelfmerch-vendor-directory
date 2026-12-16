@@ -1,5 +1,6 @@
 import { apiRequest } from '@/services/api'
 import type {
+  BankDetailsState,
   VendorFilterOptions,
   VendorList,
   VendorListQuery,
@@ -47,6 +48,13 @@ export function listVendors(query: VendorListQuery, signal?: AbortSignal): Promi
 
 export function getVendor(id: string, signal?: AbortSignal): Promise<VendorResponse> {
   return apiRequest<VendorResponse>(`/vendors/${id}`, { signal })
+}
+
+export function revealBankDetails(
+  id: string,
+  signal?: AbortSignal,
+): Promise<{ success: true; data: { bankDetails: string | null; bankDetailsState: BankDetailsState } }> {
+  return apiRequest(`/vendors/${id}/bank-details`, { signal })
 }
 
 export function createVendor(body: VendorWrite): Promise<VendorResponse> {

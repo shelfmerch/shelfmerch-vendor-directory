@@ -103,7 +103,7 @@ After the bucket and credentials are in `backend/.env` and the API has been rest
 2. Upload a PDF catalog, an XLSX price list, and a JPEG or PNG.
 3. Confirm each file appears under Catalogs & Documents only after the upload finishes.
 4. Preview the PDF and the image. Download the spreadsheet.
-5. Sign in as another employee and open the same vendor. The files are listed. Remove is not offered.
+5. Sign in as an employee and open the same vendor. The files are listed and can be previewed or downloaded. Upload and Remove are not offered.
 6. Sign back in as an administrator and remove one file. The vendor remains.
 
 Automated tests use an in-memory fake and do not contact AWS. A successful test run is not a successful upload to a real bucket.

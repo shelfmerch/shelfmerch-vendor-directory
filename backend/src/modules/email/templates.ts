@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+import type { OutboundMail } from './mailer.js'
 import { env } from '../../config/env.js'
 
 const escapeHtml = (value: string): string =>
@@ -8,86 +10,120 @@ const escapeHtml = (value: string): string =>
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;')
 
-const layout = (heading: string, body: string): string => `<!doctype html>
-<html lang="en">
-  <body style="margin:0;padding:0;background:#f5f5f5;color:#181818;font-family:Inter,Segoe UI,sans-serif;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:32px 16px;">
-      <tr>
-        <td align="center">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e9e9e9;border-radius:16px;padding:32px;">
-            <tr>
-              <td>
-                <p style="margin:0;font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:#737373;">ShelfMerch</p>
-                <h1 style="margin:12px 0 0;font-size:24px;line-height:1.3;">${heading}</h1>
-                ${body}
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`
+const logoId = 'directory-logo@shelfmerch.com'
+const logoPath = fileURLToPath(new URL('../../../assets/shelfmerch.png', import.meta.url))
+const timeZone = 'Asia/Kolkata'
+const expiryDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone,
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+const expiryTime = new Intl.DateTimeFormat('en-US', {
+  timeZone,
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+})
 
-const button = (href: string, label: string): string =>
-  `<p style="margin:28px 0;"><a href="${escapeHtml(href)}" style="display:inline-block;background:#181818;color:#ffffff;text-decoration:none;border-radius:10px;padding:12px 18px;font-weight:600;">${escapeHtml(label)}</a></p>`
-
-export const buildInvitationEmail = (input: {
+type AccountEmailInput = {
   name: string
   email: string
   link: string
   expiresAt: Date
-}): { subject: string; text: string; html: string } => {
-  const subject = "You're invited to join ShelfMerch Vendor Directory"
-  const expiry = input.expiresAt.toUTCString()
+}
+
+const buildAccountEmail = (
+  input: AccountEmailInput,
+  kind: 'invitation' | 'reset',
+): Omit<OutboundMail, 'to'> => {
+  const invitation = kind === 'invitation'
+  const subject = invitation
+    ? "You're invited to join ShelfMerch Vendor Directory"
+    : 'Reset your ShelfMerch Vendor Directory password'
+  const date = expiryDate.format(input.expiresAt)
+  const time = expiryTime.format(input.expiresAt) + ' IST'
+  const intro = invitation
+    ? 'Your administrator has invited you to join the'
+    : 'We received a request to reset your password for the'
+  const instructions = invitation
+    ? 'Use the link below to set your password. Once you sign in, you can search for vendors and look up their contact details.'
+    : 'Use the link below to choose a new password. You can use this link only once.'
+  const action = invitation ? 'Accept invitation and set password' : 'Reset your password'
+  const help = invitation
+    ? "If you weren't expecting this invitation, please contact your administrator."
+    : "If you didn't request a password reset, you can ignore this email. Your password will stay the same."
+  const footer = `This ${invitation ? 'invitation' : 'password reset link'} was sent to ${input.email}. Please don't forward this email.`
+  const copyright = `\u00a9 ${new Date().toLocaleDateString('en-US', { timeZone, year: 'numeric' })} ShelfMerch. All rights reserved.`
   const text = [
     `Hi ${input.name},`,
-    '',
-    'You have been invited to access the ShelfMerch Vendor Directory.',
-    '',
-    'Create your password to securely access our shared vendor information, catalogs, price lists and supplier contact details.',
-    '',
-    `Accept Invitation: ${input.link}`,
-    '',
-    `This invitation expires on ${expiry}.`,
-    `It was sent to ${input.email} and is intended only for that person.`,
-    'Contact your administrator if you were not expecting this invitation.',
-  ].join('\n')
-  const html = layout(
-    'Vendor Directory',
-    `<p style="margin:20px 0 0;font-size:16px;line-height:1.6;">Hi ${escapeHtml(input.name)},</p>
-     <p style="margin:16px 0 0;font-size:15px;line-height:1.6;color:#181818;">You have been invited to access the ShelfMerch Vendor Directory.</p>
-     <p style="margin:16px 0 0;font-size:15px;line-height:1.6;color:#737373;">Create your password to securely access our shared vendor information, catalogs, price lists and supplier contact details.</p>
-     ${button(input.link, 'Accept Invitation')}
-     <p style="margin:0;font-size:13px;line-height:1.6;color:#737373;">This invitation expires on ${escapeHtml(expiry)}.</p>
-     <p style="margin:12px 0 0;font-size:13px;line-height:1.6;color:#737373;">This invitation was sent to ${escapeHtml(input.email)} and is intended only for that person. Contact your administrator if you were not expecting it.</p>`,
-  )
+    `${intro} ShelfMerch Vendor Directory.`,
+    instructions,
+    `${action}\n${input.link}`,
+    `This link expires on ${date} at ${time}.`,
+    help,
+    'Regards,\nThe ShelfMerch team',
+    footer,
+    copyright,
+  ].join('\n\n')
 
-  return { subject, text, html }
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    @media only screen and (max-width:550px) {
+      .outer { padding:6px !important; }
+      .message { padding:24px 18px 18px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background:#eee;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eeeeee">
+    <tr><td align="center" class="outer" style="padding:16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:1150px;">
+        <tr aria-hidden="true">
+          ${['#eb5055', '#28af71', '#2887e2', '#f8b42c']
+            .map(
+              (color) =>
+                `<td width="25%" height="2" bgcolor="${color}" style="font-size:0;line-height:2px;">&nbsp;</td>`,
+            )
+            .join('')}
+        </tr>
+        <tr><td colspan="4" align="left" class="message" style="padding:38px 40px 22px;color:#192537;font-family:Arial,sans-serif;font-size:14px;line-height:22px;overflow-wrap:anywhere;">
+          <p style="margin:0 0 16px;">Hi ${escapeHtml(input.name)},</p>
+          <p style="margin:0 0 16px;">${intro} <strong>ShelfMerch Vendor Directory</strong>.</p>
+          <p style="margin:0 0 16px;">${instructions}</p>
+          <p style="margin:21px 0;"><a href="${escapeHtml(input.link)}" style="color:#075bcc;text-decoration:underline;">${action}</a></p>
+          <p style="margin:0 0 16px;">This link expires on <strong>${date} at <span style="white-space:nowrap;">${time}</span></strong>.</p>
+          <p style="margin:0 0 16px;">${escapeHtml(help)}</p>
+          <p style="margin:27px 0 8px;">Regards,<br>The ShelfMerch team</p>
+          <img src="cid:${logoId}" width="126" alt="ShelfMerch" style="display:block;border:0;height:auto;">
+          <p style="border-top:1px solid #d8dce1;margin:26px 0 0;padding-top:16px;color:#5b6570;font-size:12px;line-height:19px;">${escapeHtml(footer)}</p>
+          <p style="text-align:center;margin:22px 0 0;font-size:11px;line-height:18px;color:#68717d;">${copyright}</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`
+
+  return {
+    subject,
+    text,
+    html,
+    attachments: [
+      { filename: 'shelfmerch.png', path: logoPath, cid: logoId, contentType: 'image/png' },
+    ],
+  }
 }
 
-export const buildPasswordResetEmail = (input: {
-  link: string
-  minutes: number
-}): { subject: string; text: string; html: string } => {
-  const subject = 'Reset your ShelfMerch Vendor Directory password'
-  const text = [
-    'A password reset was requested for your ShelfMerch Vendor Directory account.',
-    '',
-    `Reset password: ${input.link}`,
-    '',
-    `This link expires in ${input.minutes} minutes and can be used once.`,
-    'If you did not request this, you can ignore this email.',
-  ].join('\n')
-  const html = layout(
-    'Reset your password',
-    `<p style="margin:20px 0 0;font-size:15px;line-height:1.6;">A password reset was requested for your ShelfMerch Vendor Directory account.</p>
-     ${button(input.link, 'Reset password')}
-     <p style="margin:0;font-size:13px;line-height:1.6;color:#737373;">This link expires in ${input.minutes} minutes and can be used once. If you did not request this, you can ignore this email.</p>`,
-  )
+export const buildInvitationEmail = (input: AccountEmailInput) =>
+  buildAccountEmail(input, 'invitation')
 
-  return { subject, text, html }
-}
+export const buildPasswordResetEmail = (input: AccountEmailInput) =>
+  buildAccountEmail(input, 'reset')
 
 export const invitationLink = (token: string): string =>
   `${env.appUrl.replace(/\/$/, '')}/accept-invitation?token=${encodeURIComponent(token)}`

@@ -113,9 +113,9 @@ npm run seed:categories --prefix backend
 
 The seed is idempotent. Running it again inserts only categories whose names are not already present. It does not rename, replace, or delete existing categories. It runs only against `shelfmerch_vendors_dev` and refuses a production database. It does not run automatically when the API starts, and it does not create vendors or employee accounts.
 
-Categories: Apparel, Electronics, Bags, Drinkware, Stationery, Accessories, Food & Beverage, Corporate Gifts, Home & Living, Travel & Lifestyle, Packaging, Other, T-Shirts, Mugs, Caps, Aprons, Employee Kits, Hoodies, and Backpacks.
+Categories: Apparel, Aprons, Corporate Gifts, Printing, Bags, Handmade Choclates & Foods, Caps, Metal Sheets, Mugs, Totebags, DTF Film & Sublimation, Machinery, Beauty Products, Packaging, Toys, Socks, T-Shirts, Employee Kits, Hoodies, and Backpacks.
 
-Run the seed command when you want the seven spreadsheet categories added to the development database. Packaging is already in the original list. There are no subcategories.
+Run the seed command when you want missing development categories inserted. It does not recreate removed categories or overwrite existing ones. There are no subcategories.
 
 ## Authentication
 
@@ -182,36 +182,37 @@ Product requirements live in [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md). The v
 
 ## Vendors
 
-Every active employee sees and edits the same vendor records. `createdBy` and `updatedBy` are accountability fields, not visibility rules.
+Every active employee can view the same vendor records. Only an administrator can create or change them. `createdBy` and `updatedBy` are accountability fields, not visibility rules.
 
 | Method | Path | Who |
 | --- | --- | --- |
-| `POST` | `/api/v1/vendors` | Admin and employee. Creates an active vendor |
+| `POST` | `/api/v1/vendors` | Admin only. Creates an active vendor |
 | `GET` | `/api/v1/vendors` | Admin and employee. Paginated shared list, search, and filters |
 | `GET` | `/api/v1/vendors/filter-options` | Admin and employee. Location and category choices from vendor data |
-| `GET` | `/api/v1/vendors/:id` | Admin and employee |
-| `PATCH` | `/api/v1/vendors/:id` | Admin and employee. Partial edit, not status |
+| `GET` | `/api/v1/vendors/:id` | Admin and employee. Includes bank-detail state, not the plaintext |
+| `GET` | `/api/v1/vendors/:id/bank-details` | Admin and employee. Decrypted bank details, `Cache-Control: no-store` |
+| `PATCH` | `/api/v1/vendors/:id` | Admin only. Partial edit, not status |
 | `PATCH` | `/api/v1/vendors/:id/status` | Admin only. `active` or `inactive` |
-| `GET` | `/api/v1/categories` | Admin and employee. Active categories by default |
+| `GET` | `/api/v1/categories` | Admin and employee. Active categories by default. `counts=true` adds vendor counts |
 | `POST` | `/api/v1/categories` | Admin only |
 | `PATCH` | `/api/v1/categories/:id` | Admin only. Rename, same id |
 | `PATCH` | `/api/v1/categories/:id/status` | Admin only. Activate or deactivate |
 
 List queries accept `page`, `limit` (default 20, maximum 100), `search`, `categoryId`, `country`, `state`, `city`, `status`, `sortBy` (`companyName`, `country`, `createdAt`, `updatedAt`), and `sortOrder` (`asc` or `desc`). The default sort is `createdAt` descending. Several category ids use `categoryId=id1,id2` and match a vendor in any of those categories. Other filters combine with AND.
 
-A normal category list returns `{ id, name, isActive }` for active categories. Administrators can pass `status` or `search` to include inactive categories, vendor counts, and timestamps. Employees cannot request inactive categories. Renaming a category keeps its id, so vendor responses show the new name without rewriting vendor records. Deactivation hides a category from the add-vendor list and does not delete existing associations.
+A normal category list returns `{ id, name, isActive }` for active categories. `counts=true` adds `vendorCount` for active categories, including a search. Administrators can pass `status` or `search` to include inactive categories, vendor counts, and timestamps. Employees cannot request inactive categories or change categories. Renaming a category keeps its id, so vendor responses show the new name without rewriting vendor records. Deactivation hides a category from the add-vendor list and does not delete existing associations.
 
 A vendor requires a company name and at least one active category. Mobile number, country, and the other business fields are optional so older spreadsheet rows can be entered without inventing missing values. Several phone numbers in one cell stay in that field, separated by commas, slashes, or the words `and` or `or`. Each number is checked. The original text is stored.
 
-Search uses the same box for company name, contacts, phone numbers, email, location, category, products offered, group name, and tax registration number. It does not search bank details, product links, or group links.
+Search uses the same box for company name, contacts, phone numbers, email, location, category, products offered, and tax registration number. It does not search bank details or product links.
 
 Create and update responses include `warnings.duplicates` when another vendor has the same company name, the same email, or any of the same mobile numbers. A blank mobile number or email does not match other blank values. The save still succeeds. There is no vendor or category delete endpoint.
 
-Bank details are accepted only from an administrator, encrypted with AES-256-GCM, and returned only on `GET /api/v1/vendors/:id` for an administrator. List, search, and employee responses omit them. An employee who sends `bankDetails` receives `403`, and the other fields in that request are not saved.
+Bank details are accepted only from an administrator and encrypted with AES-256-GCM. Active administrators and employees reveal them from `GET /api/v1/vendors/:id/bank-details`. List and search responses omit them. An employee who creates or edits a vendor receives `403`, and nothing in that request is saved.
 
 ## Documents
 
-Catalogs and other vendor files are optional. The browser uploads each file directly to a private S3 bucket after the API issues a short-lived authorization. The API confirms the object before the document appears on the vendor. Every active employee can list, preview, and download the same documents. Only an administrator can remove one. Files are not malware-scanned. See [docs/S3_SETUP.md](docs/S3_SETUP.md).
+Catalogs and other vendor files are optional. The browser uploads each file directly to a private S3 bucket after the API issues a short-lived authorization. The API confirms the object before the document appears on the vendor. Every active employee can list, preview, and download the same documents. Only an administrator can upload, confirm, or remove one. Files are not malware-scanned. See [docs/S3_SETUP.md](docs/S3_SETUP.md).
 
 If `AWS_REGION` and `AWS_S3_BUCKET` are blank, vendor and category features keep working. Upload, preview, download, and removal return `503` with `Document storage is not configured.`
 

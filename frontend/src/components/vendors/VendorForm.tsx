@@ -1,15 +1,12 @@
-import { DirectorySelect } from '@/components/ui/DirectorySelect'
-import {
-  formatFileSize,
-  queueDocuments,
-  uploadQueuedDocuments,
-  type QueuedDocument,
-} from '@/lib/document-files'
+import { queueDocuments, uploadQueuedDocuments, type QueuedDocument } from '@/lib/document-files'
+import { DocumentPicker } from '@/components/vendors/DocumentPicker'
 import { useAuth } from '@/hooks/useAuth'
 import { notify } from '@/lib/feedback'
+import { CategoryChip } from '@/components/vendors/CategoryChip'
 import { SearchableSelect } from '@/components/vendors/SearchableSelect'
 import { MultiCheckSelect } from '@/components/vendors/MultiCheckSelect'
 import { Button } from '@/components/ui/button'
+import { FloatingInput, FloatingTextarea } from '@/components/ui/FloatingField'
 import { countryNames } from '@/lib/countries'
 import {
   applyServerFieldErrors,
@@ -21,23 +18,21 @@ import {
   type VendorFormValues,
 } from '@/lib/vendor-form'
 import { ApiError } from '@/services/api'
-import { createVendor, updateVendor } from '@/services/vendors'
-import { documentTypeLabels, documentTypes, type DocumentType } from '@/types/document'
+import { createVendor, revealBankDetails, updateVendor } from '@/services/vendors'
 import type { DuplicateWarning, Vendor, VendorCategory } from '@/types/vendor'
-import { ChevronDown } from 'lucide-react'
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Building2, ChevronDown, CircleDot, FileText, Landmark, MapPin, Package, UserRound, type LucideIcon } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-
-const fieldClass = 'directory-control mt-1.5 w-full px-3'
 
 type Props = {
   mode: 'create' | 'edit'
   vendor?: Vendor
   categories: VendorCategory[]
   categoryError?: string | null
+  onDirtyChange?: (dirty: boolean) => void
 }
 
-export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
+export function VendorForm({ mode, vendor, categories, categoryError, onDirtyChange }: Props) {
   const navigate = useNavigate()
   const { employee } = useAuth()
   const isAdmin = employee?.role === 'admin'
@@ -45,20 +40,27 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
   const [values, setValues] = useState<VendorFormValues>(() =>
     vendor ? valuesFromVendor(vendor) : emptyVendorForm(),
   )
+  const [baseline, setBaseline] = useState(() => JSON.stringify(values))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
-  const [additionalOpen, setAdditionalOpen] = useState(
-    () => Boolean(vendor?.alternateContactPerson || vendor?.alternateMobileNumber),
-  )
-  const [communicationOpen, setCommunicationOpen] = useState(
-    () => Boolean(vendor?.groupName || vendor?.groupLink),
-  )
-  const [bankOpen, setBankOpen] = useState(
-    () => Boolean(vendor?.bankDetails || vendor?.bankDetailsState === 'locked'),
-  )
+  const [bankOpen, setBankOpen] = useState(() => vendor?.bankDetailsState === 'locked')
+  const [bankSource, setBankSource] = useState<string | null>(null)
+  const [bankLoading, setBankLoading] = useState(false)
   const [documents, setDocuments] = useState<QueuedDocument[]>([])
   const [documentError, setDocumentError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const dirty = JSON.stringify(values) !== baseline || documents.length > 0
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
+  useEffect(() => {
+    if (!dirty || pending) return
+    const onLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+    }
+    window.addEventListener('beforeunload', onLeave)
+    return () => window.removeEventListener('beforeunload', onLeave)
+  }, [dirty, pending])
   const countries = useMemo(
     () =>
       values.country && !countryNames.includes(values.country)
@@ -112,8 +114,16 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
       return
     }
 
+    const includeBank =
+      isAdmin &&
+      vendor?.bankDetailsState !== 'locked' &&
+      (vendor?.bankDetailsState !== 'available' || bankSource !== null)
     const payload = vendor
-      ? updateVendorPayload(vendor, values, isAdmin)
+      ? updateVendorPayload(
+          { ...vendor, bankDetails: bankSource ?? vendor.bankDetails },
+          values,
+          includeBank,
+        )
       : createVendorPayload(values, isAdmin)
 
     if (vendor && Object.keys(payload).length === 0 && documents.length === 0) {
@@ -182,245 +192,204 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
       ) : null}
 
       <section className="panel">
-        <header>
-          <h2>Company information</h2>
-        </header>
-        <div className="grid gap-4 p-5 sm:grid-cols-2">
-          <Field label="Company Name" htmlFor="vendor-name" required error={errors.companyName}>
-            <input
-              id="vendor-name"
-              value={values.companyName}
-              onChange={(event) => setField('companyName', event.target.value)}
-              className={fieldClass}
-              aria-invalid={Boolean(errors.companyName)}
+        <SectionHeading icon={Building2}>Company information</SectionHeading>
+        <div className="grid gap-4 p-5 min-[801px]:grid-cols-2">
+          <FloatingInput
+            id="vendor-name"
+            label="Company Name"
+            required
+            value={values.companyName}
+            onChange={(event) => setField('companyName', event.target.value)}
+            error={errors.companyName}
+            autoComplete="organization"
+          />
+          <FloatingInput
+            id="vendor-tax"
+            label="GST / Tax Registration Number"
+            value={values.taxRegistrationNumber}
+            onChange={(event) => setField('taxRegistrationNumber', event.target.value)}
+            error={errors.taxRegistrationNumber}
+          />
+        </div>
+      </section>
+
+      <section className="panel">
+        <SectionHeading icon={UserRound}>Contact information</SectionHeading>
+        <div className="grid gap-4 p-5 min-[801px]:grid-cols-2">
+          <FloatingInput
+            id="vendor-contact"
+            label="Contact Person / Owner"
+            value={values.contactPerson}
+            onChange={(event) => setField('contactPerson', event.target.value)}
+            error={errors.contactPerson}
+            autoComplete="name"
+          />
+          <FloatingInput
+            id="vendor-mobile"
+            label="Mobile Number"
+            value={values.mobileNumber}
+            onChange={(event) => setField('mobileNumber', event.target.value)}
+            error={errors.mobileNumber}
+            inputMode="tel"
+            autoComplete="tel"
+          />
+          <FloatingInput
+            id="vendor-alternate-contact"
+            label="Alternative Contact Person"
+            value={values.alternateContactPerson}
+            onChange={(event) => setField('alternateContactPerson', event.target.value)}
+            error={errors.alternateContactPerson}
+            autoComplete="name"
+          />
+          <FloatingInput
+            id="vendor-alternate-mobile"
+            label="Alternative Mobile Number"
+            value={values.alternateMobileNumber}
+            onChange={(event) => setField('alternateMobileNumber', event.target.value)}
+            error={errors.alternateMobileNumber}
+            inputMode="tel"
+            autoComplete="tel"
+          />
+          <FloatingInput
+            id="vendor-email"
+            label="Email Address"
+            type="email"
+            value={values.email}
+            onChange={(event) => setField('email', event.target.value)}
+            error={errors.email}
+            autoComplete="email"
+          />
+        </div>
+      </section>
+
+      <section className="panel">
+        <SectionHeading icon={MapPin}>Location</SectionHeading>
+        <div className="grid gap-4 p-5 min-[801px]:grid-cols-2">
+          <SearchableSelect
+            id="vendor-country"
+            label="Country"
+            value={values.country}
+            options={countries}
+            placeholder="Country"
+            emptyLabel="No country"
+            invalid={Boolean(errors.country)}
+            error={errors.country}
+            onChange={(country) => setField('country', country)}
+          />
+          <FloatingInput
+            id="vendor-state"
+            label="State / Province"
+            value={values.state}
+            onChange={(event) => setField('state', event.target.value)}
+            error={errors.state}
+            autoComplete="address-level1"
+          />
+          <FloatingInput
+            id="vendor-city"
+            label="City"
+            value={values.city}
+            onChange={(event) => setField('city', event.target.value)}
+            error={errors.city}
+            autoComplete="address-level2"
+          />
+          <FloatingTextarea
+            id="vendor-address"
+            label="Address"
+            value={values.address}
+            onChange={(event) => setField('address', event.target.value)}
+            error={errors.address}
+            className="min-[801px]:col-span-2"
+            autoComplete="street-address"
+          />
+        </div>
+      </section>
+
+      <section className="panel">
+        <SectionHeading icon={Package}>Product information</SectionHeading>
+        <div className="grid gap-4 p-5 min-[801px]:grid-cols-2">
+          <div className="min-[801px]:col-span-2">
+            <MultiCheckSelect
+              id="vendor-categories"
+              label="Product Categories"
               required
+              values={values.categoryIds}
+              options={categoryOptions}
+              placeholder="Product Categories"
+              invalid={Boolean(errors.categoryIds || categoryError)}
+              error={errors.categoryIds || categoryError}
+              onChange={(categoryIds) => setField('categoryIds', categoryIds)}
             />
-          </Field>
-          <Field label="GST / Tax Registration Number" htmlFor="vendor-tax" error={errors.taxRegistrationNumber}>
-            <input
-              id="vendor-tax"
-              value={values.taxRegistrationNumber}
-              onChange={(event) => setField('taxRegistrationNumber', event.target.value)}
-              className={fieldClass}
-              aria-invalid={Boolean(errors.taxRegistrationNumber)}
-            />
-          </Field>
+            {values.categoryIds.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {values.categoryIds.map((categoryId) => {
+                  const selected = categoryOptions.find((option) => option.value === categoryId)
+
+                  return selected ? (
+                    <CategoryChip key={categoryId} categoryId={categoryId} name={selected.label} />
+                  ) : null
+                })}
+              </div>
+            ) : null}
+          </div>
+          <FloatingTextarea
+            id="vendor-products"
+            label="Products Offered"
+            value={values.productsOffered}
+            onChange={(event) => setField('productsOffered', event.target.value)}
+            error={errors.productsOffered}
+            className="min-[801px]:col-span-2"
+          />
+          <FloatingInput
+            id="vendor-product-link"
+            label="Product / Catalog Link"
+            type="url"
+            inputMode="url"
+            autoCapitalize="none"
+            value={values.productLink}
+            onChange={(event) => setField('productLink', event.target.value)}
+            error={errors.productLink}
+          />
+          <FloatingInput
+            id="vendor-moq"
+            label="MOQ"
+            value={values.moq}
+            onChange={(event) => setField('moq', event.target.value)}
+            error={errors.moq}
+          />
         </div>
       </section>
-
-      <section className="panel">
-        <header>
-          <h2>Contact information</h2>
-        </header>
-        <div className="grid gap-4 p-5 sm:grid-cols-2">
-          <Field label="Contact Person / Owner" htmlFor="vendor-contact" error={errors.contactPerson}>
-            <input
-              id="vendor-contact"
-              value={values.contactPerson}
-              onChange={(event) => setField('contactPerson', event.target.value)}
-              className={fieldClass}
-            />
-          </Field>
-          <Field label="Mobile Number" htmlFor="vendor-mobile" error={errors.mobileNumber}>
-            <input
-              id="vendor-mobile"
-              value={values.mobileNumber}
-              onChange={(event) => setField('mobileNumber', event.target.value)}
-              placeholder="+1 202 555 0199, +44 20 7946 0958"
-              inputMode="tel"
-              autoComplete="tel"
-              className={fieldClass}
-              aria-invalid={Boolean(errors.mobileNumber)}
-            />
-          </Field>
-          <Field label="WhatsApp Number" htmlFor="vendor-whatsapp" error={errors.whatsappNumber}>
-            <input
-              id="vendor-whatsapp"
-              value={values.whatsappSame ? values.mobileNumber : values.whatsappNumber}
-              onChange={(event) => setField('whatsappNumber', event.target.value)}
-              placeholder="+1 202 555 0199"
-              inputMode="tel"
-              className={fieldClass}
-              disabled={values.whatsappSame}
-              aria-invalid={Boolean(errors.whatsappNumber)}
-            />
-            <label className="mt-2 flex items-center gap-2 text-sm font-normal text-neutral-700">
-              <input
-                type="checkbox"
-                className="size-4 accent-neutral-900"
-                checked={values.whatsappSame}
-                onChange={(event) => setField('whatsappSame', event.target.checked)}
-              />
-              Same as mobile number
-            </label>
-          </Field>
-          <Field label="Email Address" htmlFor="vendor-email" error={errors.email}>
-            <input
-              id="vendor-email"
-              type="email"
-              value={values.email}
-              onChange={(event) => setField('email', event.target.value)}
-              autoComplete="email"
-              className={fieldClass}
-              aria-invalid={Boolean(errors.email)}
-            />
-          </Field>
-        </div>
-      </section>
-
-      <section className="panel">
-        <header>
-          <h2>Location</h2>
-        </header>
-        <div className="grid gap-4 p-5 sm:grid-cols-2">
-          <Field label="Country" htmlFor="vendor-country" error={errors.country}>
-            <div className="mt-1.5">
-              <SearchableSelect
-                id="vendor-country"
-                value={values.country}
-                options={countries}
-                placeholder="Select a country"
-                emptyLabel="No country"
-                invalid={Boolean(errors.country)}
-                onChange={(country) => setField('country', country)}
-              />
-            </div>
-          </Field>
-          <Field label="State / Province" htmlFor="vendor-state" error={errors.state}>
-            <input
-              id="vendor-state"
-              value={values.state}
-              onChange={(event) => setField('state', event.target.value)}
-              className={fieldClass}
-            />
-          </Field>
-          <Field label="City" htmlFor="vendor-city" error={errors.city}>
-            <input
-              id="vendor-city"
-              value={values.city}
-              onChange={(event) => setField('city', event.target.value)}
-              className={fieldClass}
-            />
-          </Field>
-          <Field label="Address" htmlFor="vendor-address" error={errors.address} className="sm:col-span-2">
-            <textarea
-              id="vendor-address"
-              value={values.address}
-              onChange={(event) => setField('address', event.target.value)}
-              className={`${fieldClass} min-h-24 py-2`}
-            />
-          </Field>
-        </div>
-      </section>
-
-      <section className="panel">
-        <header>
-          <h2>Product information</h2>
-        </header>
-        <div className="grid gap-4 p-5 sm:grid-cols-2">
-          <Field label="Product Categories" htmlFor="vendor-categories" required error={errors.categoryIds || categoryError} className="sm:col-span-2">
-            <div className="mt-1.5">
-              <MultiCheckSelect
-                id="vendor-categories"
-                values={values.categoryIds}
-                options={categoryOptions}
-                placeholder="Select categories"
-                invalid={Boolean(errors.categoryIds)}
-                onChange={(categoryIds) => setField('categoryIds', categoryIds)}
-              />
-            </div>
-          </Field>
-          <Field label="Products Offered" htmlFor="vendor-products" error={errors.productsOffered} className="sm:col-span-2">
-            <textarea
-              id="vendor-products"
-              value={values.productsOffered}
-              onChange={(event) => setField('productsOffered', event.target.value)}
-              placeholder="T-shirts, hoodies, caps, customized apparel..."
-              className={`${fieldClass} min-h-20 py-2`}
-              aria-invalid={Boolean(errors.productsOffered)}
-            />
-          </Field>
-          <Field label="Product / Catalog Link" htmlFor="vendor-product-link" error={errors.productLink}>
-            <input
-              id="vendor-product-link"
-              value={values.productLink}
-              onChange={(event) => setField('productLink', event.target.value)}
-              placeholder="https://"
-              className={fieldClass}
-              aria-invalid={Boolean(errors.productLink)}
-            />
-          </Field>
-          <Field label="MOQ" htmlFor="vendor-moq" error={errors.moq}>
-            <input
-              id="vendor-moq"
-              value={values.moq}
-              onChange={(event) => setField('moq', event.target.value)}
-              placeholder="50 pieces"
-              className={fieldClass}
-              aria-invalid={Boolean(errors.moq)}
-            />
-          </Field>
-        </div>
-      </section>
-
-      <Fold
-        title="Additional Contact"
-        open={additionalOpen || Boolean(errors.alternateContactPerson || errors.alternateMobileNumber)}
-        onToggle={() => setAdditionalOpen((open) => !open)}
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Alternative Contact Person" htmlFor="vendor-alt-contact" error={errors.alternateContactPerson}>
-            <input
-              id="vendor-alt-contact"
-              value={values.alternateContactPerson}
-              onChange={(event) => setField('alternateContactPerson', event.target.value)}
-              className={fieldClass}
-            />
-          </Field>
-          <Field label="Alternative Mobile Number" htmlFor="vendor-alt-mobile" error={errors.alternateMobileNumber}>
-            <input
-              id="vendor-alt-mobile"
-              value={values.alternateMobileNumber}
-              onChange={(event) => setField('alternateMobileNumber', event.target.value)}
-              className={fieldClass}
-              aria-invalid={Boolean(errors.alternateMobileNumber)}
-            />
-          </Field>
-        </div>
-      </Fold>
-
-      <Fold
-        title="Communication Details"
-        open={communicationOpen || Boolean(errors.groupName || errors.groupLink)}
-        onToggle={() => setCommunicationOpen((open) => !open)}
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Group Name" htmlFor="vendor-group-name" error={errors.groupName}>
-            <input
-              id="vendor-group-name"
-              value={values.groupName}
-              onChange={(event) => setField('groupName', event.target.value)}
-              className={fieldClass}
-            />
-          </Field>
-          <Field label="Group Link" htmlFor="vendor-group-link" error={errors.groupLink}>
-            <input
-              id="vendor-group-link"
-              value={values.groupLink}
-              onChange={(event) => setField('groupLink', event.target.value)}
-              placeholder="https://chat.whatsapp.com/..."
-              className={fieldClass}
-              aria-invalid={Boolean(errors.groupLink)}
-            />
-          </Field>
-        </div>
-      </Fold>
 
       {isAdmin ? (
         <Fold
+          icon={Landmark}
           title="Bank Details"
           open={bankOpen || Boolean(errors.bankDetails)}
-          onToggle={() => setBankOpen((open) => !open)}
+          onToggle={() => {
+            setBankOpen((open) => {
+              if (!open && vendor?.bankDetailsState === 'available' && bankSource === null) {
+                setBankLoading(true)
+                void revealBankDetails(vendor.id)
+                  .then((body) => {
+                    const text = body.data.bankDetails ?? ''
+                    setBankSource(text)
+                    setBaseline((current) => {
+                      const previous = JSON.parse(current) as VendorFormValues
+                      return previous.bankDetails ? current : JSON.stringify({ ...previous, bankDetails: text })
+                    })
+                    setValues((current) => ({ ...current, bankDetails: text }))
+                  })
+                  .catch((caught: unknown) => {
+                    notify(
+                      caught instanceof ApiError ? caught.message : 'Unable to load bank details.',
+                      'error',
+                    )
+                  })
+                  .finally(() => setBankLoading(false))
+              }
+
+              return !open
+            })
+          }}
         >
           <p className="mb-3 text-sm text-neutral-500">
             Financial information is restricted to administrators.
@@ -430,23 +399,21 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
               Bank details are stored. Add the encryption key before viewing or changing them.
             </p>
           ) : (
-            <Field label="Bank Details" htmlFor="vendor-bank" error={errors.bankDetails}>
-              <textarea
-                id="vendor-bank"
-                value={values.bankDetails}
-                onChange={(event) => setField('bankDetails', event.target.value)}
-                className={`${fieldClass} min-h-24 py-2`}
-                aria-invalid={Boolean(errors.bankDetails)}
-              />
-            </Field>
+            <FloatingTextarea
+              id="vendor-bank"
+              label="Bank Details"
+              value={values.bankDetails}
+              onChange={(event) => setField('bankDetails', event.target.value)}
+              error={errors.bankDetails}
+              disabled={bankLoading}
+              aria-busy={bankLoading || undefined}
+            />
           )}
         </Fold>
       ) : null}
 
       <section className="panel">
-        <header>
-          <h2>Vendor status</h2>
-        </header>
+        <SectionHeading icon={CircleDot}>Vendor status</SectionHeading>
         <p className="px-5 py-4 text-sm text-neutral-600">
           {mode === 'create'
             ? 'New vendors are saved as active. Status is not part of this form.'
@@ -455,83 +422,74 @@ export function VendorForm({ mode, vendor, categories, categoryError }: Props) {
       </section>
 
       <section className="panel">
-        <header>
-          <h2>Catalogs and documents</h2>
-        </header>
-        <div className="grid gap-3 px-5 py-4 text-sm">
-          <p className="text-neutral-600">
-            Documents are optional. You can save this vendor and add catalogs later.
-          </p>
-          <label className="inline-flex h-9 w-fit cursor-pointer items-center rounded-md border px-3 font-medium hover:border-black">
-            Choose files
-            <input
-              type="file"
-              multiple
-              accept=".pdf,.xls,.xlsx,.jpg,.jpeg,.png,.webp"
-              className="sr-only"
-              onChange={(event) => {
-                const next = queueDocuments([...(event.target.files ?? [])])
-                setDocumentError(next.errors[0] ?? null)
-                setDocuments((current) => [...current, ...next.queued])
-                event.target.value = ''
-              }}
-            />
-          </label>
-          {documentError ? (
-            <p role="alert" className="text-destructive">
-              {documentError}
-            </p>
-          ) : null}
-          {documents.length > 0 ? (
-            <ul className="grid gap-2">
-              {documents.map((item) => (
-                <li key={item.key} className="grid gap-2 rounded-lg border px-3 py-2 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-center">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{item.file.name}</p>
-                    <p className="text-xs text-neutral-500">{formatFileSize(item.file.size)}</p>
-                  </div>
-                  <DirectorySelect
-                    label={`Document type for ${item.file.name}`}
-                    value={item.documentType}
-                    options={Object.fromEntries(documentTypes.map((type) => [type, documentTypeLabels[type]])) as Record<DocumentType, string>}
-                    onChange={(documentType) =>
-                      setDocuments((current) =>
-                        current.map((entry) => (entry.key === item.key ? { ...entry, documentType } : entry)),
-                      )
-                    }
-                  />
-                  <button
-                    type="button"
-                    className="text-left text-xs font-medium"
-                    onClick={() => setDocuments((current) => current.filter((entry) => entry.key !== item.key))}
-                  >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+        <SectionHeading icon={FileText}>Catalogs & Documents</SectionHeading>
+        <div className="px-5 py-4">
+          <DocumentPicker
+            items={documents}
+            error={documentError}
+            note="Optional. You can upload documents later."
+            onAdd={(files) => {
+              const next = queueDocuments(files)
+              setDocumentError(next.errors[0] ?? null)
+              setDocuments((current) => [...current, ...next.queued])
+            }}
+            onRemove={(key) => setDocuments((current) => current.filter((entry) => entry.key !== key))}
+            onTypeChange={(key, documentType) =>
+              setDocuments((current) => current.map((entry) => (entry.key === key ? { ...entry, documentType } : entry)))
+            }
+          />
         </div>
       </section>
 
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div className="form-actions flex flex-col-reverse gap-2 min-[801px]:flex-row min-[801px]:justify-end">
         <Button type="button" variant="outline" className="h-9 rounded-md px-3" asChild>
-          <Link to={cancelTo}>Cancel</Link>
+          <Link
+            to={cancelTo}
+            onClick={(event) => {
+              if (dirty && !window.confirm('Leave this form? Your unsaved changes will be lost.')) {
+                event.preventDefault()
+              }
+            }}
+          >
+            Cancel
+          </Link>
         </Button>
         <Button type="submit" className="h-9 rounded-md px-3" busy={pending}>
-          {pending ? 'Saving' : mode === 'create' ? 'Save Vendor' : 'Save changes'}
+          {pending ? (
+            'Saving'
+          ) : mode === 'create' ? (
+            'Save Vendor'
+          ) : (
+            <>
+              <span className="save-label-desktop">Save changes</span>
+              <span className="save-label-mobile">Save Vendor</span>
+            </>
+          )}
         </Button>
       </div>
     </form>
   )
 }
 
+function SectionHeading({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
+  return (
+    <header className="form-section-heading">
+      <h2>
+        <Icon aria-hidden="true" />
+        {children}
+      </h2>
+    </header>
+  )
+}
+
 function Fold({
+  icon: Icon,
   title,
   open,
   onToggle,
   children,
 }: {
+  icon: LucideIcon
   title: string
   open: boolean
   onToggle: () => void
@@ -539,44 +497,16 @@ function Fold({
 }) {
   return (
     <section className="panel">
-      <header>
-        <button type="button" className="flex w-full items-center justify-between gap-3 text-left" onClick={onToggle} aria-expanded={open}>
-          <h2>{title}</h2>
-          <ChevronDown size={16} className={open ? 'rotate-180' : undefined} />
+      <header className="form-section-heading">
+        <button type="button" onClick={onToggle} aria-expanded={open}>
+          <h2>
+            <Icon aria-hidden="true" />
+            {title}
+          </h2>
+          <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : undefined} />
         </button>
       </header>
       {open ? <div className="px-5 py-4">{children}</div> : null}
     </section>
-  )
-}
-
-function Field({
-  label,
-  htmlFor,
-  required,
-  error,
-  className,
-  children,
-}: {
-  label: string
-  htmlFor: string
-  required?: boolean
-  error?: string | null
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <div className={className}>
-      <label htmlFor={htmlFor} className="text-sm font-medium">
-        {label}
-        {required ? <span className="text-destructive"> *</span> : null}
-      </label>
-      {children}
-      {error ? (
-        <p role="alert" className="mt-1 text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
   )
 }

@@ -1,4 +1,6 @@
-﻿import { ChevronRight, Store, Tags } from 'lucide-react'
+﻿import { CategoryTile } from '@/components/categories/CategoryTile'
+import { CategoryChip } from '@/components/vendors/CategoryChip'
+import { ChevronRight, Store, Tags } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/hooks/useAuth'
@@ -24,9 +26,10 @@ export function DashboardPage() {
   const activeCount = active.vendors?.pagination.total
   const inactiveCount = inactive.vendors?.pagination.total
   const list = categories?.value?.data
+  const browseCategories = list?.slice(0, 6) ?? []
   return (
     <section>
-      <header className="page-heading">
+      <header className="page-heading dashboard-heading">
         <h1>Dashboard</h1>
       </header>
       <div className="dashboard">
@@ -35,13 +38,15 @@ export function DashboardPage() {
             <header>
               <h2>Recent vendors</h2>
               <Link to="/vendors">
-                View all vendors <ChevronRight />
+                <span className="max-[800px]:hidden">View all vendors</span>
+                <span className="min-[801px]:hidden">View all</span>
+                <ChevronRight />
               </Link>
             </header>
             {!recent.loading && recent.vendors?.data.length ? (
-              recent.vendors.data.map((vendor) => (
+              recent.vendors.data.map((vendor, index) => (
                 <Link
-                  className="summary-row vendor-link"
+                  className={`summary-row vendor-link${index >= 3 ? ' more-recent' : ''}`}
                   key={vendor.id}
                   to={`/vendors?vendor=${vendor.id}`}
                 >
@@ -50,6 +55,13 @@ export function DashboardPage() {
                     <p className="truncate text-sm text-muted-foreground">
                       {[vendor.city, vendor.country].filter(Boolean).join(', ')}
                     </p>
+                    {vendor.categories.length > 0 ? (
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {vendor.categories.map((category) => (
+                          <CategoryChip key={category.id} categoryId={category.id} name={category.name} />
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                   <span className="state" data-status={vendor.status}>
                     {vendor.status}
@@ -67,7 +79,7 @@ export function DashboardPage() {
               </div>
             )}
           </section>
-          <section className="panel">
+          <section className="panel desktop-categories">
             <header>
               <h2>Vendor categories</h2>
             </header>
@@ -77,6 +89,32 @@ export function DashboardPage() {
                   <li key={category.id}>
                     <Tags />
                     <Link to={`/vendors?categoryId=${category.id}`}>{category.name}</Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="empty">
+                <Tags />
+                {!categories
+                  ? 'Loading categories…'
+                  : categories.failed
+                    ? 'Unable to load categories.'
+                    : 'No active categories'}
+              </div>
+            )}
+          </section>
+          <section className="panel mobile-browse">
+            <header>
+              <h2>Browse categories</h2>
+              <Link to="/categories">
+                View all <ChevronRight />
+              </Link>
+            </header>
+            {browseCategories.length ? (
+              <ul className="browse-categories">
+                {browseCategories.map((category) => (
+                  <li key={category.id}>
+                    <CategoryTile name={category.name} to={`/vendors?categoryId=${category.id}`} />
                   </li>
                 ))}
               </ul>

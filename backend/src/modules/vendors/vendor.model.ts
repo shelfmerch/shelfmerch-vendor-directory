@@ -34,6 +34,7 @@ const vendorSchema = new Schema(
         message: 'Mobile number must contain international phone numbers',
       },
     },
+    // Retained so older records keep unused values. Not accepted, returned, or searched by the API.
     whatsappNumber: {
       ...optionalText,
       maxlength: 200,
@@ -48,9 +49,9 @@ const vendorSchema = new Schema(
     },
     alternateMobileNumber: {
       ...optionalText,
-      maxlength: 50,
+      maxlength: 200,
       validate: {
-        validator: (value: string) => isPhoneList(value, 50),
+        validator: (value: string) => isPhoneList(value, 200),
         message: 'Alternative mobile number must contain international phone numbers',
       },
     },
@@ -88,14 +89,6 @@ const vendorSchema = new Schema(
         validator: (value: mongoose.Types.ObjectId[]) => value.length > 0,
         message: 'At least one category is required',
       },
-    },
-    groupName: {
-      ...optionalText,
-      maxlength: 200,
-    },
-    groupLink: {
-      ...optionalText,
-      maxlength: 2048,
     },
     bankDetailsCipher: {
       type: String,

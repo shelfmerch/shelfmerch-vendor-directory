@@ -39,10 +39,10 @@ export default function App() {
             <Route element={<AppShell />}>
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/vendors" element={<VendorsPage />} />
-              <Route path="/vendors/new" element={<VendorFormPage mode="create" />} />
-              <Route path="/vendors/:id/edit" element={<VendorFormPage mode="edit" />} />
+              <Route path="/categories" element={<CategoriesPage />} />
               <Route element={<AdminRoute />}>
-                <Route path="/categories" element={<CategoriesPage />} />
+                <Route path="/vendors/new" element={<VendorFormPage mode="create" />} />
+                <Route path="/vendors/:id/edit" element={<VendorFormPage mode="edit" />} />
                 <Route path="/employees" element={<EmployeesPage />} />
               </Route>
               <Route path="*" element={<NotFoundPage />} />

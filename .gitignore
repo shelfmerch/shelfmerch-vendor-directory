@@ -15,6 +15,9 @@ coverage/
 .env.*
 !.env.example
 
+# Confidential vendor workbook and migration artifacts
+/migration/
+
 # Logs
 logs/
 *.log

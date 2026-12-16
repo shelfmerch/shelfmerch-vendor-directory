@@ -113,6 +113,7 @@ describe('Vendor model', () => {
 
     assert.equal(vendor.companyName, 'Northwind')
     assert.equal(vendor.email, 'buyer@example.com')
+    assert.equal(vendor.whatsappNumber, '+91 98765 43210')
   })
 
   it('does not make company name, mobile number, or email unique', () => {

@@ -2,8 +2,24 @@ import { apiRequest } from '@/services/api'
 import type {
   AdminCategoryList,
   AdminCategoryResponse,
+  CategoryBrowse,
   CategoryStatusFilter,
 } from '@/types/category'
+
+export function listCategoryDirectory(
+  search: string | undefined,
+  signal?: AbortSignal,
+): Promise<{ success: true; data: CategoryBrowse[] }> {
+  const params = new URLSearchParams()
+  params.set('counts', 'true')
+  const trimmed = search?.trim()
+
+  if (trimmed) {
+    params.set('search', trimmed.slice(0, 80))
+  }
+
+  return apiRequest(`/categories?${params.toString()}`, { signal })
+}
 
 export function listAdminCategories(
   query: { status: CategoryStatusFilter; search?: string },

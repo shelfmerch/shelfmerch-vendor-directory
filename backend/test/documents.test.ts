@@ -325,7 +325,14 @@ describe('vendor documents', { concurrency: false }, () => {
     const admin = await login(baseUrl, 'docs-admin@example.com', adminPassword)
     const employee = await login(baseUrl, 'docs-employee@example.com', employeePassword)
     const second = await login(baseUrl, 'docs-second@example.com', employeePassword)
-    const authorized = await authorize(employee, {
+    const employeeUpload = await authorize(employee, {
+      fileName: 'denied.pdf',
+      mimeType: 'application/pdf',
+      fileSize: pdf.length,
+      documentType: 'catalog',
+    })
+    assert.equal(employeeUpload.status, 403)
+    const authorized = await authorize(admin, {
       fileName: 'Apparel Catalog.pdf',
       mimeType: 'application/pdf',
       fileSize: pdf.length,
@@ -341,26 +348,31 @@ describe('vendor documents', { concurrency: false }, () => {
       body: { uploadId },
     })
     assert.equal(wrongUser.status, 403)
-    const wrongVendor = await send(baseUrl, employee, `/api/v1/vendors/${otherVendorId}/documents/confirm`, {
+    const employeeConfirm = await send(baseUrl, employee, `/api/v1/vendors/${vendorId}/documents/confirm`, {
+      method: 'POST',
+      body: { uploadId },
+    })
+    assert.equal(employeeConfirm.status, 403)
+    const wrongVendor = await send(baseUrl, admin, `/api/v1/vendors/${otherVendorId}/documents/confirm`, {
       method: 'POST',
       body: { uploadId },
     })
     assert.equal(wrongVendor.status, 404)
-    const missingObject = await send(baseUrl, employee, `/api/v1/vendors/${vendorId}/documents/confirm`, {
+    const missingObject = await send(baseUrl, admin, `/api/v1/vendors/${vendorId}/documents/confirm`, {
       method: 'POST',
       body: { uploadId },
     })
     assert.equal(missingObject.status, 400)
     place(authorized, pdf, 'application/pdf')
-    const confirmed = await send(baseUrl, employee, `/api/v1/vendors/${vendorId}/documents/confirm`, {
+    const confirmed = await send(baseUrl, admin, `/api/v1/vendors/${vendorId}/documents/confirm`, {
       method: 'POST',
       body: { uploadId },
     })
     assert.equal(confirmed.status, 201)
     assert.equal(confirmed.body.data?.fileName, 'Apparel Catalog.pdf')
-    assert.equal(confirmed.body.data?.uploadedBy?.name, 'Employee Example')
+    assert.equal(confirmed.body.data?.uploadedBy?.name, 'Admin Example')
     assert.equal(JSON.stringify(confirmed.body).includes('s3Key'), false)
-    const repeated = await send(baseUrl, employee, `/api/v1/vendors/${vendorId}/documents/confirm`, {
+    const repeated = await send(baseUrl, admin, `/api/v1/vendors/${vendorId}/documents/confirm`, {
       method: 'POST',
       body: { uploadId },
     })
@@ -373,7 +385,7 @@ describe('vendor documents', { concurrency: false }, () => {
     assert.equal(JSON.stringify(listed.body).includes('Apparel Catalog.pdf'), true)
     assert.equal(JSON.stringify(shared.body).includes('s3Key'), false)
 
-    const expiredAuth = await authorize(employee, {
+    const expiredAuth = await authorize(admin, {
       fileName: 'late.pdf',
       mimeType: 'application/pdf',
       fileSize: pdf.length,
@@ -384,20 +396,20 @@ describe('vendor documents', { concurrency: false }, () => {
       { expiresAt: new Date(Date.now() - 1000) },
     )
     place(expiredAuth, pdf, 'application/pdf')
-    const expired = await send(baseUrl, employee, `/api/v1/vendors/${vendorId}/documents/confirm`, {
+    const expired = await send(baseUrl, admin, `/api/v1/vendors/${vendorId}/documents/confirm`, {
       method: 'POST',
       body: { uploadId: expiredAuth.body.data?.uploadId },
     })
     assert.equal(expired.status, 410)
 
-    const mismatchAuth = await authorize(employee, {
+    const mismatchAuth = await authorize(admin, {
       fileName: 'wrong.pdf',
       mimeType: 'application/pdf',
       fileSize: pdf.length,
       documentType: 'catalog',
     })
     place(mismatchAuth, Buffer.alloc(pdf.length, 0x41), 'application/pdf')
-    const mismatch = await send(baseUrl, employee, `/api/v1/vendors/${vendorId}/documents/confirm`, {
+    const mismatch = await send(baseUrl, admin, `/api/v1/vendors/${vendorId}/documents/confirm`, {
       method: 'POST',
       body: { uploadId: mismatchAuth.body.data?.uploadId },
     })
@@ -471,14 +483,21 @@ describe('vendor documents', { concurrency: false }, () => {
       body: { uploadId: pngAuth.body.data?.uploadId },
     })
     assert.equal(pngDoc.status, 201)
-    const xlsAuth = await authorize(employee, {
+    const employeeSheet = await authorize(employee, {
+      fileName: 'legacy.xls',
+      mimeType: 'application/vnd.ms-excel',
+      fileSize: xls.length,
+      documentType: 'price_list',
+    })
+    assert.equal(employeeSheet.status, 403)
+    const xlsAuth = await authorize(admin, {
       fileName: 'legacy.xls',
       mimeType: 'application/vnd.ms-excel',
       fileSize: xls.length,
       documentType: 'price_list',
     })
     place(xlsAuth, xls, 'application/vnd.ms-excel')
-    const xlsDoc = await send(baseUrl, employee, `/api/v1/vendors/${vendorId}/documents/confirm`, {
+    const xlsDoc = await send(baseUrl, admin, `/api/v1/vendors/${vendorId}/documents/confirm`, {
       method: 'POST',
       body: { uploadId: xlsAuth.body.data?.uploadId },
     })

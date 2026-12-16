@@ -35,10 +35,9 @@ type PopulatedVendor = {
   taxRegistrationNumber?: string
   contactPerson?: string
   mobileNumber?: string
-  whatsappNumber?: string
-  email?: string
   alternateContactPerson?: string
   alternateMobileNumber?: string
+  email?: string
   country?: string
   state?: string
   city?: string
@@ -47,8 +46,6 @@ type PopulatedVendor = {
   productsOffered?: string
   productLink?: string
   moq?: string
-  groupName?: string
-  groupLink?: string
   bankDetailsCipher?: string
   status: 'active' | 'inactive'
   createdBy: PopulatedRef | null
@@ -91,17 +88,42 @@ const actorOf = (value: PopulatedRef | null): VendorRecord['createdBy'] => {
   return { id: value._id.toString(), name: value.name }
 }
 
-const toVendorRecord = (vendor: PopulatedVendor, includeBankDetails = false): VendorRecord => {
+type BankView = 'omit' | 'state' | 'reveal'
+
+const bankFields = (vendor: PopulatedVendor, view: BankView): Partial<VendorRecord> => {
+  if (view === 'omit') {
+    return {}
+  }
+
+  if (!vendor.bankDetailsCipher) {
+    return view === 'reveal'
+      ? { bankDetails: null, bankDetailsState: 'empty' }
+      : { bankDetailsState: 'empty' }
+  }
+
+  const bankDetails = decryptBankDetails(vendor.bankDetailsCipher)
+
+  if (bankDetails === null) {
+    return view === 'reveal'
+      ? { bankDetails: null, bankDetailsState: 'locked' }
+      : { bankDetailsState: 'locked' }
+  }
+
+  return view === 'reveal'
+    ? { bankDetails, bankDetailsState: 'available' }
+    : { bankDetailsState: 'available' }
+}
+
+const toVendorRecord = (vendor: PopulatedVendor, bankView: BankView = 'omit'): VendorRecord => {
   const record: VendorRecord = {
     id: vendor._id.toString(),
     companyName: vendor.companyName,
     taxRegistrationNumber: vendor.taxRegistrationNumber ?? null,
     contactPerson: vendor.contactPerson ?? null,
     mobileNumber: vendor.mobileNumber ?? null,
-    whatsappNumber: vendor.whatsappNumber ?? null,
-    email: vendor.email ?? null,
     alternateContactPerson: vendor.alternateContactPerson ?? null,
     alternateMobileNumber: vendor.alternateMobileNumber ?? null,
+    email: vendor.email ?? null,
     country: vendor.country ?? null,
     state: vendor.state ?? null,
     city: vendor.city ?? null,
@@ -113,30 +135,15 @@ const toVendorRecord = (vendor: PopulatedVendor, includeBankDetails = false): Ve
     productsOffered: vendor.productsOffered ?? null,
     productLink: vendor.productLink ?? null,
     moq: vendor.moq ?? null,
-    groupName: vendor.groupName ?? null,
-    groupLink: vendor.groupLink ?? null,
     status: vendor.status,
     createdBy: actorOf(vendor.createdBy),
     updatedBy: actorOf(vendor.updatedBy),
     createdAt: vendor.createdAt.toISOString(),
     updatedAt: vendor.updatedAt.toISOString(),
+    ...bankFields(vendor, bankView),
   }
 
-  if (!includeBankDetails) {
-    return record
-  }
-
-  if (!vendor.bankDetailsCipher) {
-    return { ...record, bankDetails: null, bankDetailsState: 'empty' }
-  }
-
-  const bankDetails = decryptBankDetails(vendor.bankDetailsCipher)
-
-  if (bankDetails === null) {
-    return { ...record, bankDetails: null, bankDetailsState: 'locked' }
-  }
-
-  return { ...record, bankDetails, bankDetailsState: 'available' }
+  return record
 }
 
 const loadVendor = async (id: string): Promise<PopulatedVendor> => {
@@ -202,24 +209,19 @@ const searchClauses = async (search: string): Promise<mongoose.QueryFilter<Vendo
     { mobileNumber: pattern },
     { alternateContactPerson: pattern },
     { alternateMobileNumber: pattern },
-    { whatsappNumber: pattern },
     { email: pattern },
     { country: pattern },
     { state: pattern },
     { city: pattern },
     { productsOffered: pattern },
-    { groupName: pattern },
     { taxRegistrationNumber: pattern },
   ]
   const digits = search.replace(/\D/g, '')
 
   if (digits.length >= 3) {
     const flexiblePhone = { $regex: digits.split('').join('\\D*') }
-    clauses.push(
-      { mobileNumber: flexiblePhone },
-      { whatsappNumber: flexiblePhone },
-      { alternateMobileNumber: flexiblePhone },
-    )
+    clauses.push({ mobileNumber: flexiblePhone })
+    clauses.push({ alternateMobileNumber: flexiblePhone })
   }
 
   const categories = await Category.find({ name: pattern }).select('_id')
@@ -300,11 +302,12 @@ const assignClearable = (
 }
 
 const findDuplicateWarnings = async (
-  vendor: Pick<PopulatedVendor, 'companyName' | 'mobileNumber' | 'email'>,
+  vendor: Pick<PopulatedVendor, 'companyName' | 'mobileNumber' | 'alternateMobileNumber' | 'email'>,
   excludeId?: string,
 ): Promise<DuplicateWarning[]> => {
   const company = companyKey(vendor.companyName)
   const mobileKeys = phoneDigitKeys(vendor.mobileNumber)
+  const alternateKeys = phoneDigitKeys(vendor.alternateMobileNumber)
   const email = emailKey(vendor.email)
   const clauses: Record<string, unknown>[] = []
 
@@ -319,6 +322,12 @@ const findDuplicateWarnings = async (
 
   for (const digits of mobileKeys) {
     clauses.push({ mobileNumber: phonePattern(digits) })
+    clauses.push({ alternateMobileNumber: phonePattern(digits) })
+  }
+
+  for (const digits of alternateKeys) {
+    clauses.push({ mobileNumber: phonePattern(digits) })
+    clauses.push({ alternateMobileNumber: phonePattern(digits) })
   }
 
   if (email) {
@@ -337,19 +346,34 @@ const findDuplicateWarnings = async (
 
   const matches = await Vendor
     .find(filter)
-    .select('companyName mobileNumber email')
+    .select('companyName mobileNumber alternateMobileNumber email')
     .limit(10)
-    .lean<Array<{ _id: mongoose.Types.ObjectId; companyName: string; mobileNumber?: string; email?: string }>>()
+    .lean<Array<{
+      _id: mongoose.Types.ObjectId
+      companyName: string
+      mobileNumber?: string
+      alternateMobileNumber?: string
+      email?: string
+    }>>()
 
   return matches.flatMap((match) => {
     const matchedOn: DuplicateMatch[] = []
+    const matchMobile = phoneDigitKeys(match.mobileNumber)
+    const matchAlternate = phoneDigitKeys(match.alternateMobileNumber)
 
     if (company && companyKey(match.companyName) === company) {
       matchedOn.push('companyName')
     }
 
-    if (mobileKeys.some((digits) => phoneDigitKeys(match.mobileNumber).includes(digits))) {
+    if (mobileKeys.some((digits) => matchMobile.includes(digits))) {
       matchedOn.push('mobileNumber')
+    }
+
+    if (
+      alternateKeys.some((digits) => matchAlternate.includes(digits) || matchMobile.includes(digits)) ||
+      mobileKeys.some((digits) => matchAlternate.includes(digits))
+    ) {
+      matchedOn.push('alternateMobileNumber')
     }
 
     if (email && emailKey(match.email) === email) {
@@ -397,10 +421,9 @@ export const createVendor = async (
     taxRegistrationNumber: textOrNull(input.taxRegistrationNumber),
     contactPerson: textOrNull(input.contactPerson),
     mobileNumber: textOrNull(input.mobileNumber),
-    whatsappNumber: textOrNull(input.whatsappNumber),
-    email: textOrNull(input.email)?.toLowerCase(),
     alternateContactPerson: textOrNull(input.alternateContactPerson),
     alternateMobileNumber: textOrNull(input.alternateMobileNumber),
+    email: textOrNull(input.email)?.toLowerCase(),
     country: textOrNull(input.country),
     state: textOrNull(input.state),
     city: textOrNull(input.city),
@@ -409,8 +432,6 @@ export const createVendor = async (
     productLink: textOrNull(input.productLink),
     categoryIds,
     moq: textOrNull(input.moq),
-    groupName: textOrNull(input.groupName),
-    groupLink: textOrNull(input.groupLink),
     ...(bankDetailsCipher ? { bankDetailsCipher } : {}),
     status: 'active',
     createdBy: actor.id,
@@ -453,8 +474,17 @@ export const listVendors = async (query: unknown): Promise<VendorList> => {
   }
 }
 
-export const getVendor = async (id: string, role: Actor['role']): Promise<VendorRecord> =>
-  toVendorRecord(await loadVendor(id), role === 'admin')
+export const getVendor = async (id: string): Promise<VendorRecord> =>
+  toVendorRecord(await loadVendor(id), 'state')
+
+export const revealBankDetails = async (id: string): Promise<Pick<VendorRecord, 'bankDetails' | 'bankDetailsState'>> => {
+  const vendor = toVendorRecord(await loadVendor(id), 'reveal')
+
+  return {
+    bankDetails: vendor.bankDetails ?? null,
+    bankDetailsState: vendor.bankDetailsState ?? 'empty',
+  }
+}
 
 const applyUpdate = (input: UpdateVendorInput, actor: Actor) => {
   const set: Record<string, unknown> = { updatedBy: actor.id }
@@ -467,15 +497,14 @@ const applyUpdate = (input: UpdateVendorInput, actor: Actor) => {
   assignClearable(set, unset, 'taxRegistrationNumber', input.taxRegistrationNumber)
   assignClearable(set, unset, 'contactPerson', input.contactPerson)
   assignClearable(set, unset, 'mobileNumber', input.mobileNumber)
-  assignClearable(set, unset, 'whatsappNumber', input.whatsappNumber)
+  assignClearable(set, unset, 'alternateContactPerson', input.alternateContactPerson)
+  assignClearable(set, unset, 'alternateMobileNumber', input.alternateMobileNumber)
   assignClearable(
     set,
     unset,
     'email',
     input.email === undefined || input.email === null ? input.email : input.email.toLowerCase(),
   )
-  assignClearable(set, unset, 'alternateContactPerson', input.alternateContactPerson)
-  assignClearable(set, unset, 'alternateMobileNumber', input.alternateMobileNumber)
   assignClearable(set, unset, 'country', input.country)
   assignClearable(set, unset, 'state', input.state)
   assignClearable(set, unset, 'city', input.city)
@@ -483,8 +512,6 @@ const applyUpdate = (input: UpdateVendorInput, actor: Actor) => {
   assignClearable(set, unset, 'productsOffered', input.productsOffered)
   assignClearable(set, unset, 'productLink', input.productLink)
   assignClearable(set, unset, 'moq', input.moq)
-  assignClearable(set, unset, 'groupName', input.groupName)
-  assignClearable(set, unset, 'groupLink', input.groupLink)
 
   const bankDetailsCipher = bankCipherFor(input.bankDetails, actor.role)
 

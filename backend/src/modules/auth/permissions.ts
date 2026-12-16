@@ -2,8 +2,9 @@ import type { UserRole } from '../users/user.model.js'
 
 export const permissions = {
   'vendors.read': ['admin', 'employee'],
-  'vendors.write': ['admin', 'employee'],
-  'documents.upload': ['admin', 'employee'],
+  'vendors.write': ['admin'],
+  'vendors.bank.read': ['admin', 'employee'],
+  'documents.upload': ['admin'],
   'documents.read': ['admin', 'employee'],
   'documents.delete': ['admin'],
   'vendors.status': ['admin'],

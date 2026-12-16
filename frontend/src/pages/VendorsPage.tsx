@@ -1,5 +1,6 @@
 import { notify } from '@/lib/feedback'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { CategoryChip } from '@/components/vendors/CategoryChip'
 import { VendorDetailsPanel } from '@/components/vendors/VendorDetailsPanel'
 import {
   VendorFilterMenu,
@@ -8,11 +9,14 @@ import {
 import { Button } from '@/components/ui/button'
 import { DirectorySelect } from '@/components/ui/DirectorySelect'
 import { useAuth } from '@/hooks/useAuth'
+import { useMatchMedia } from '@/hooks/useMatchMedia'
 import { useCategories, useVendor, useVendorFilters, useVendors } from '@/hooks/useVendors'
+import { categoryTone } from '@/lib/category-colors'
+import { contactLinks } from '@/lib/phone'
 import { ApiError } from '@/services/api'
 import { updateVendorStatus } from '@/services/vendors'
 import type { DuplicateWarning, VendorListQuery, VendorSortBy, VendorSortOrder, VendorStatus } from '@/types/vendor'
-import { Plus, Search, X } from 'lucide-react'
+import { ChevronRight, MapPin, MessageCircle, Phone, Plus, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
@@ -31,6 +35,7 @@ type SortKey = keyof typeof sorts
 const matchLabels: Record<DuplicateWarning['matchedOn'][number], string> = {
   companyName: 'Company name',
   mobileNumber: 'Mobile number',
+  alternateMobileNumber: 'Alternative mobile number',
   email: 'Email',
 }
 
@@ -85,6 +90,7 @@ const draftFromQuery = (query: VendorListQuery): VendorFilterDraft => ({
 
 export function VendorsPage() {
   const { employee } = useAuth()
+  const narrow = useMatchMedia('(max-width: 800px)')
   const location = useLocation()
   const [params, setParams] = useSearchParams()
   const paramKey = params.toString()
@@ -366,19 +372,29 @@ export function VendorsPage() {
   const rows = vendors?.data ?? []
 
   return (
-    <section>
-      <header className="page-heading">
+    <section className="vendors-page">
+      <header className="page-heading vendors-heading">
         <div>
-          <h1>Vendors</h1>
-          <p className="mt-1 text-sm font-normal text-neutral-500">
+          <div className="vendors-title">
+            <h1>Vendors</h1>
+            {pagination ? (
+              <span className="vendor-count-pill" aria-label={`${pagination.total} matching vendors`}>
+                {pagination.total}
+              </span>
+            ) : null}
+          </div>
+          <p className="vendors-subtitle mt-1 text-sm font-normal text-neutral-500">
             Manage all your suppliers in one place.
           </p>
         </div>
-        <Button type="button" className="h-9 rounded-md px-3" asChild>
-          <Link to="/vendors/new">
-            <Plus /> Add Vendor
-          </Link>
-        </Button>
+        {isAdmin ? (
+          <Button type="button" className="vendors-add h-9 rounded-md px-3" asChild>
+            <Link to="/vendors/new" aria-label="Add Vendor" title="Add Vendor">
+              <Plus />
+              <span className="vendors-add-label">Add Vendor</span>
+            </Link>
+          </Button>
+        ) : null}
       </header>
 
       {notice && duplicates.length > 0 ? (
@@ -411,14 +427,19 @@ export function VendorsPage() {
         </div>
       ) : null}
 
-      <div className="panel">
+      <div className="panel vendors-panel">
         <div className="vendor-toolbar">
+          <div className="vendor-search-row">
           <label className="vendor-search">
             <Search size={16} />
             <input
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="Search vendors, categories, contacts, or locations"
+              placeholder={
+                narrow
+                  ? 'Search vendors...'
+                  : 'Search vendors, categories, contacts, or locations'
+              }
               aria-label="Search vendors"
               maxLength={100}
             />
@@ -440,6 +461,7 @@ export function VendorsPage() {
             onApply={applyFilters}
             onClear={clearMenuFilters}
           />
+          </div>
           <DirectorySelect
             label="Sort vendors"
             className="vendor-sort min-w-36 shrink-0"
@@ -455,18 +477,24 @@ export function VendorsPage() {
         </div>
         {filterCount > 0 ? (
           <div className="vendor-chips">
-            {(listQuery.categoryId ?? []).map((id) => (
-              <button
-                key={id}
-                type="button"
-                className="vendor-chip"
-                aria-label={`Remove ${categoryNames.get(id) ?? 'category'} filter`}
-                onClick={() => removeCategory(id)}
-              >
-                <span>{categoryNames.get(id) ?? 'Category'}</span>
-                <X size={14} className="shrink-0" />
-              </button>
-            ))}
+            {(listQuery.categoryId ?? []).map((id) => {
+              const name = categoryNames.get(id) ?? 'Category'
+              const tone = categoryTone(id, name)
+
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className="vendor-chip category-filter-chip"
+                  style={{ backgroundColor: tone.background, color: tone.text }}
+                  aria-label={`Remove ${name} filter`}
+                  onClick={() => removeCategory(id)}
+                >
+                  <span>{name}</span>
+                  <X size={14} className="shrink-0" />
+                </button>
+              )
+            })}
             {listQuery.country ? (
               <button
                 type="button"
@@ -548,18 +576,23 @@ export function VendorsPage() {
             ) : (
               <>
                 <p>No vendors yet</p>
-                <p className="max-w-sm text-center font-normal">
-                  Add your first vendor to start building your supplier directory.
-                </p>
-                <Button type="button" className="h-9 rounded-md px-3" asChild>
-                  <Link to="/vendors/new">Add Vendor</Link>
-                </Button>
+                {isAdmin ? (
+                  <p className="max-w-sm text-center font-normal">
+                    Add your first vendor to start building your supplier directory.
+                  </p>
+                ) : null}
+                {isAdmin ? (
+                  <Button type="button" className="h-9 rounded-md px-3" asChild>
+                    <Link to="/vendors/new">Add Vendor</Link>
+                  </Button>
+                ) : null}
               </>
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto border-t">
-            <table className="w-full min-w-[960px] text-left text-sm">
+          <>
+          <div className="vendor-table overflow-x-auto border-t">
+            <table className="w-full min-w-[960px] text-sm">
               <thead>
                 <tr>
                   <th>Vendor / Company Name</th>
@@ -584,14 +617,9 @@ export function VendorsPage() {
                     </td>
                     <td data-label="Contact">{vendor.contactPerson || '—'}</td>
                     <td data-label="Categories">
-                      <span className="flex flex-wrap gap-1">
+                      <span className="vendor-table-categories">
                         {vendor.categories.map((category) => (
-                          <span
-                            key={category.id}
-                            className="rounded-md bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700"
-                          >
-                            {category.name}
-                          </span>
+                          <CategoryChip key={category.id} categoryId={category.id} name={category.name} />
                         ))}
                       </span>
                     </td>
@@ -604,7 +632,7 @@ export function VendorsPage() {
                       </span>
                     </td>
                     <td data-label="Actions">
-                      <div className="flex gap-3">
+                      <div className="vendor-table-actions">
                         <button
                           type="button"
                           className="text-sm font-medium text-[#066ac9] underline-offset-4 hover:underline"
@@ -615,13 +643,15 @@ export function VendorsPage() {
                         >
                           View
                         </button>
-                        <Link
-                          to={`/vendors/${vendor.id}/edit`}
-                          className="text-sm font-medium text-[#066ac9] no-underline underline-offset-4 hover:underline"
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          Edit
-                        </Link>
+                        {isAdmin ? (
+                          <Link
+                            to={`/vendors/${vendor.id}/edit`}
+                            className="text-sm font-medium text-[#066ac9] no-underline underline-offset-4 hover:underline"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            Edit
+                          </Link>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -629,6 +659,72 @@ export function VendorsPage() {
               </tbody>
             </table>
           </div>
+          <ul className="vendor-cards">
+            {rows.map((vendor) => {
+              const links = contactLinks(vendor.mobileNumber)
+              const location = place(vendor.city, vendor.country)
+              return (
+                <li key={vendor.id}>
+                  <article className="vendor-card">
+                    <button
+                      type="button"
+                      className="vendor-card-main"
+                      onClick={() => update({ vendor: vendor.id }, false)}
+                    >
+                      <span className="vendor-card-title">
+                        <span className="vendor-card-name">{vendor.companyName}</span>
+                        <span className="state shrink-0" data-status={vendor.status}>
+                          {vendor.status}
+                        </span>
+                      </span>
+                      {location ? (
+                        <span className="vendor-card-place">
+                          <MapPin aria-hidden="true" />
+                          {location}
+                        </span>
+                      ) : null}
+                      {vendor.categories.length > 0 ? (
+                        <span className="vendor-card-chips">
+                          {vendor.categories.map((category) => (
+                            <CategoryChip key={category.id} categoryId={category.id} name={category.name} />
+                          ))}
+                        </span>
+                      ) : null}
+                      {vendor.mobileNumber || vendor.moq ? (
+                        <span className="vendor-card-facts">
+                          {vendor.mobileNumber ? <span>{vendor.mobileNumber}</span> : null}
+                          {vendor.moq ? <span className="vendor-card-moq">MOQ: {vendor.moq}</span> : null}
+                        </span>
+                      ) : null}
+                    </button>
+                    <div className="vendor-card-actions">
+                      <span className="vendor-card-contacts">
+                        {links.call ? (
+                          <a className="vendor-action" href={links.call}>
+                            <Phone size={14} /> Call
+                          </a>
+                        ) : null}
+                        {links.whatsapp ? (
+                          <a className="vendor-action" href={links.whatsapp} target="_blank" rel="noopener noreferrer">
+                            <MessageCircle size={14} /> WhatsApp
+                          </a>
+                        ) : null}
+                      </span>
+                      <button
+                        type="button"
+                        className="vendor-card-view"
+                        onClick={() => update({ vendor: vendor.id }, false)}
+                      >
+                        View
+                        <ChevronRight size={16} />
+                      </button>
+                    </div>
+                  </article>
+                </li>
+              )
+            })}
+          </ul>
+          </>
         )}
 
         {pagination && !error ? (

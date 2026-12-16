@@ -98,10 +98,9 @@ const vendorFields = {
   taxRegistrationNumber: z.union([taxRegistrationNumber, z.literal(''), z.null()]).optional(),
   contactPerson: clearableText(200).optional(),
   mobileNumber: clearablePhone(200).optional(),
-  whatsappNumber: clearablePhone(200).optional(),
-  email: clearableEmail.optional(),
   alternateContactPerson: clearableText(150).optional(),
-  alternateMobileNumber: clearablePhone(50).optional(),
+  alternateMobileNumber: clearablePhone(200).optional(),
+  email: clearableEmail.optional(),
   country: clearableText(100).optional(),
   state: clearableText(100).optional(),
   city: clearableText(100).optional(),
@@ -110,8 +109,6 @@ const vendorFields = {
   productLink: z.union([safeUrl(2048), z.literal(''), z.null()]).optional(),
   categoryIds,
   moq: clearableText(200).optional(),
-  groupName: clearableText(200).optional(),
-  groupLink: z.union([safeUrl(2048), z.literal(''), z.null()]).optional(),
   bankDetails: clearableText(2000).optional(),
 }
 

@@ -19,10 +19,9 @@ export type Vendor = {
   taxRegistrationNumber: string | null
   contactPerson: string | null
   mobileNumber: string | null
-  whatsappNumber: string | null
-  email: string | null
   alternateContactPerson: string | null
   alternateMobileNumber: string | null
+  email: string | null
   country: string | null
   state: string | null
   city: string | null
@@ -31,8 +30,6 @@ export type Vendor = {
   productsOffered: string | null
   productLink: string | null
   moq: string | null
-  groupName: string | null
-  groupLink: string | null
   bankDetails?: string | null
   bankDetailsState?: BankDetailsState
   status: VendorStatus
@@ -62,7 +59,7 @@ export type VendorResponse = {
   warnings?: VendorWarnings
 }
 
-export type DuplicateMatch = 'companyName' | 'mobileNumber' | 'email'
+export type DuplicateMatch = 'companyName' | 'mobileNumber' | 'email' | 'alternateMobileNumber'
 
 export type DuplicateWarning = {
   id: string
@@ -102,10 +99,9 @@ export type VendorWrite = {
   taxRegistrationNumber?: string | null
   contactPerson?: string | null
   mobileNumber?: string | null
-  whatsappNumber?: string | null
-  email?: string | null
   alternateContactPerson?: string | null
   alternateMobileNumber?: string | null
+  email?: string | null
   country?: string | null
   state?: string | null
   city?: string | null
@@ -114,7 +110,5 @@ export type VendorWrite = {
   productLink?: string | null
   categoryIds?: string[]
   moq?: string | null
-  groupName?: string | null
-  groupLink?: string | null
   bankDetails?: string | null
 }

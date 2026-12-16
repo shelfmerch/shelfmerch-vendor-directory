@@ -44,7 +44,7 @@ The object key is not included. Only confirmed documents are returned. A missing
 
 `POST /api/v1/vendors/:id/documents/upload-url`
 
-Administrators and employees. Limited to 30 requests per employee per 15 minutes.
+Administrators only. An employee receives `403`. Limited to 30 requests per administrator per 15 minutes.
 
 ```json
 {
@@ -96,7 +96,7 @@ This response does not make the document visible.
 { "uploadId": "674c1f0b9c0d4e0012ab3501" }
 ```
 
-The caller must be the employee who requested the authorization, and the vendor id must match. Another employee receives `403`. The wrong vendor receives `404`. An expired authorization receives `410`. A missing object receives `400`.
+Administrators only. An employee receives `403`. The caller must be the administrator who requested the authorization, and the vendor id must match. The wrong vendor receives `404`. An expired authorization receives `410`. A missing object receives `400`.
 
 The API reads the object, checks the stored size and content type against the authorization, and checks the file signature:
 
@@ -155,7 +155,7 @@ The next upload request tries to delete objects for expired pending authorizatio
 | --- | --- |
 | `400` | Invalid file, malformed id, missing object, or rejected content |
 | `401` | No active session, including an inactive employee |
-| `403` | CSRF failure, an employee removing a document, or confirming someone else's upload |
+| `403` | CSRF failure, or an employee uploading, confirming, or removing a document |
 | `404` | Unknown vendor, upload, or document |
 | `410` | The upload authorization expired |
 | `429` | Too many upload authorizations |

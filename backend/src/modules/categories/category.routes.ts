@@ -18,8 +18,8 @@ categoriesRouter.get('/', requirePermission('categories.read'), async (req, res)
     throw new AppError('Authentication required', 401)
   }
 
-  const { status, search } = req.query
-  const data = await listCategories({ status, search }, req.authUser.role)
+  const { status, search, counts } = req.query
+  const data = await listCategories({ status, search, counts }, req.authUser.role)
   res.json({ success: true, data })
 })
 

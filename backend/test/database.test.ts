@@ -159,10 +159,10 @@ describe('category seed', () => {
       categorySeedOperation(' apparel ').filter,
       categorySeedOperation('Apparel').filter,
     )
-    assert.equal(categorySeedOperation('Food & Beverage').options.upsert, true)
+    assert.equal(categorySeedOperation('Corporate Gifts').options.upsert, true)
     assert.equal(
-      categorySeedOperation('Food & Beverage').update.$setOnInsert.normalizedName,
-      'food & beverage',
+      categorySeedOperation('Corporate Gifts').update.$setOnInsert.normalizedName,
+      'corporate gifts',
     )
   })
 })
