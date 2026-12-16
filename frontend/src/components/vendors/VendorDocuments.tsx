@@ -195,7 +195,7 @@ export function VendorDocuments({ vendorId, isAdmin }: { vendorId: string; isAdm
       {removing ? (
         <ConfirmDialog
           title="Remove document"
-          body={`${removing.fileName} will be removed for every ShelfMerch employee. The supplier record stays.`}
+          body={`${removing.fileName} will be removed for every ShelfMerch user. The supplier record stays.`}
           confirmLabel="Remove"
           pending={pending}
           onCancel={() => {

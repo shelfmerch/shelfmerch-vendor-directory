@@ -776,7 +776,7 @@ export function VendorsPage() {
           body={
             details.vendor.status === 'active'
               ? 'Deactivation keeps this supplier, including contacts, categories, and history. It can be activated again later.'
-              : 'This supplier will be marked active and remain available to every employee.'
+              : 'This supplier will be marked active and remain available to every user.'
           }
           confirmLabel={details.vendor.status === 'active' ? 'Deactivate' : 'Activate'}
           pending={pending}

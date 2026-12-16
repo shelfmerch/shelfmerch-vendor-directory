@@ -29,7 +29,7 @@ const statusLabel: Record<DirectoryStatus, string> = {
 
 const roleLabel: Record<DirectoryRole, string> = {
   admin: 'Admin',
-  employee: 'Employee',
+  employee: 'User',
 }
 
 type ConfirmState = {
@@ -63,7 +63,7 @@ export function EmployeesPage() {
       setItems(body.data.items)
       setTotal(body.data.total)
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Unable to load employees.')
+      setError(caught instanceof ApiError ? caught.message : 'Unable to load users.')
     } finally {
       setLoading(false)
     }
@@ -111,9 +111,9 @@ export function EmployeesPage() {
       <div className={showMobileForm ? 'hidden' : undefined}>
       <header className="page-heading employees-heading">
         <div className="employees-title">
-          <h1>Employees</h1>
+          <h1>Users</h1>
           {total !== null ? (
-            <span className="vendor-count-pill" aria-label={`${total} matching employees`}>
+            <span className="vendor-count-pill" aria-label={`${total} matching users`}>
               {total}
             </span>
           ) : null}
@@ -121,12 +121,12 @@ export function EmployeesPage() {
         <Button
           type="button"
           className="employees-add h-9 rounded-md px-3"
-          aria-label="Invite Employee"
-          title="Invite Employee"
+          aria-label="Invite User"
+          title="Invite User"
           onClick={() => setInviteOpen(true)}
         >
           <Plus />
-          <span className="employees-add-label">Invite Employee</span>
+          <span className="employees-add-label">Invite User</span>
         </Button>
       </header>
       <div className="panel employees-panel">
@@ -139,8 +139,8 @@ export function EmployeesPage() {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder={narrow ? 'Search employees...' : 'Search name or email'}
-              aria-label="Search employees"
+              placeholder={narrow ? 'Search users...' : 'Search name or email'}
+              aria-label="Search users"
             />
           </label>
           {narrow ? (
@@ -161,7 +161,7 @@ export function EmployeesPage() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search name or email"
-              aria-label="Search employees"
+              aria-label="Search users"
               className="w-full pl-9"
             />
           </label>
@@ -201,14 +201,14 @@ export function EmployeesPage() {
               {loading ? (
                 <tr>
                   <td className="px-4 py-8 text-muted-foreground" colSpan={6}>
-                    Loading employees
+                    Loading users
                   </td>
                 </tr>
               ) : null}
               {!loading && items.length === 0 ? (
                 <tr>
                   <td className="px-4 py-8 text-muted-foreground" colSpan={6}>
-                    No employees match these filters.
+                    No users match these filters.
                   </td>
                 </tr>
               ) : null}
@@ -246,8 +246,8 @@ export function EmployeesPage() {
                                   setConfirm({
                                     title:
                                       entry.status === 'active'
-                                        ? 'Deactivate employee'
-                                        : 'Activate employee',
+                                        ? 'Deactivate user'
+                                        : 'Activate user',
                                     body:
                                       entry.status === 'active'
                                         ? `${entry.name} will no longer be able to sign in.`
@@ -260,8 +260,8 @@ export function EmployeesPage() {
                                         entry.status !== 'active',
                                       )
                                       return entry.status === 'active'
-                                        ? 'Employee deactivated'
-                                        : 'Employee activated'
+                                        ? 'User deactivated'
+                                        : 'User activated'
                                     },
                                   })
                                 }
@@ -309,9 +309,9 @@ export function EmployeesPage() {
           </table>
         </div>
         <ul className="employee-cards">
-          {loading ? <li className="employee-card-note">Loading employees</li> : null}
+          {loading ? <li className="employee-card-note">Loading users</li> : null}
           {!loading && items.length === 0 ? (
-            <li className="employee-card-note">No employees match these filters.</li>
+            <li className="employee-card-note">No users match these filters.</li>
           ) : null}
           {!loading
             ? items.map((entry) => {
@@ -350,7 +350,7 @@ export function EmployeesPage() {
                       onEdit={() => setEditing(entry)}
                       onStatus={() =>
                         setConfirm({
-                          title: entry.status === 'active' ? 'Deactivate employee' : 'Activate employee',
+                          title: entry.status === 'active' ? 'Deactivate user' : 'Activate user',
                           body:
                             entry.status === 'active'
                               ? `${entry.name} will no longer be able to sign in.`
@@ -358,7 +358,7 @@ export function EmployeesPage() {
                           confirmLabel: entry.status === 'active' ? 'Deactivate' : 'Activate',
                           action: async () => {
                             await updateEmployeeStatus(entry.id, entry.status !== 'active')
-                            return entry.status === 'active' ? 'Employee deactivated' : 'Employee activated'
+                            return entry.status === 'active' ? 'User deactivated' : 'User activated'
                           },
                         })
                       }
@@ -412,7 +412,7 @@ export function EmployeesPage() {
           onSubmit={(input) => {
             const save = async () => {
               await updateEmployee(editing.id, { name: input.name, role: input.role })
-              return 'Employee updated'
+              return 'User updated'
             }
 
             if (input.role !== editing.role) {
@@ -472,7 +472,7 @@ function EmployeeFilterSheet({
   const roles: { value: DirectoryRole | ''; label: string }[] = [
     { value: '', label: 'All roles' },
     { value: 'admin', label: 'Admin' },
-    { value: 'employee', label: 'Employee' },
+    { value: 'employee', label: 'User' },
   ]
   const statuses: { value: DirectoryStatus | ''; label: string }[] = [
     { value: '', label: 'All statuses' },
@@ -700,7 +700,7 @@ function EmployeeForm({
   const [email, setEmail] = useState(initialEmail)
   const [role, setRole] = useState<DirectoryRole>(initialRole)
   const dirty = name !== initialName || email !== initialEmail || role !== initialRole
-  const title = mode === 'invite' ? 'Invite Employee' : 'Edit Employee'
+  const title = mode === 'invite' ? 'Invite User' : 'Edit User'
   const fieldId = mode === 'invite' ? 'invite' : 'edit'
 
   useEffect(() => {
@@ -728,7 +728,7 @@ function EmployeeForm({
       <header className="form-section-heading">
         <h2>
           <UserRound aria-hidden="true" />
-          Employee
+          User
         </h2>
       </header>
       <div className="employee-form-fields">

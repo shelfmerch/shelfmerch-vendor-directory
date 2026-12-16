@@ -257,6 +257,32 @@ describe('employee management', { concurrency: false }, () => {
     assert.equal(acceptRevoked.status, 403)
     assert.equal(rejected.status, 400)
 
+    const minInvite = await send(baseUrl, jar, '/api/v1/users/invite', {
+      method: 'POST',
+      body: { name: 'Min Pass', email: 'minpass@example.com', role: 'employee' },
+    })
+    const minToken = tokenFromMail()
+    const tooShortJar = cookieJar()
+    await prepare(baseUrl, tooShortJar)
+    const tooShort = await send(baseUrl, tooShortJar, '/api/v1/auth/invitations/accept', {
+      method: 'POST',
+      body: { token: minToken, password: '12345', confirmPassword: '12345' },
+    })
+    const minLengthJar = cookieJar()
+    await prepare(baseUrl, minLengthJar)
+    const minLengthPassword = await send(baseUrl, minLengthJar, '/api/v1/auth/invitations/accept', {
+      method: 'POST',
+      body: { token: minToken, password: 'ab12!@', confirmPassword: 'ab12!@' },
+    })
+    assert.equal(minInvite.status, 201)
+    assert.equal(tooShort.status, 400)
+    assert.equal(minLengthPassword.status, 200)
+    assert.equal(minLengthJar.has('access_token'), false)
+    const minCreated = await User.findOne({ email: 'minpass@example.com' }).select('+passwordHash')
+    assert.equal(minCreated?.passwordHash?.startsWith('$argon2id$'), true)
+    const minLogin = await login(baseUrl, 'minpass@example.com', 'ab12!@')
+    assert.equal(minLogin.response.status, 200)
+
     const replacement = await send(baseUrl, jar, '/api/v1/users/invite', {
       method: 'POST',
       body: { name: 'New Hire', email: 'hire@example.com', role: 'employee' },

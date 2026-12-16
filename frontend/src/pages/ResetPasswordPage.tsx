@@ -1,4 +1,5 @@
 import { notify } from '@/lib/feedback'
+import { isPasswordLongEnough, maxPasswordLength, passwordPolicyMessage } from '@/lib/password-policy'
 import { useState, type FormEvent } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -23,9 +24,9 @@ export function ResetPasswordPage() {
 
     if (loading || submitting) return
 
-    if (password.length < 12) {
-      notify('Use at least 12 characters.', 'error')
-      setError('Use at least 12 characters.')
+    if (!isPasswordLongEnough(password)) {
+      notify(passwordPolicyMessage, 'error')
+      setError(passwordPolicyMessage)
       return
     }
 
@@ -68,7 +69,7 @@ export function ResetPasswordPage() {
     <AuthLayout title="Choose a new password">
       <form onSubmit={onSubmit}>
         <p className="-mt-4 mb-6 text-center text-sm text-neutral-600">
-          Use at least 12 characters.
+          {passwordPolicyMessage}
         </p>
         <div className="login-field">
           <input
@@ -77,7 +78,7 @@ export function ResetPasswordPage() {
             type={showPassword ? 'text' : 'password'}
             autoComplete="new-password"
             placeholder=" "
-            maxLength={200}
+            maxLength={maxPasswordLength}
             required
             value={password}
             onChange={(event) => setPassword(event.target.value)}
@@ -101,7 +102,7 @@ export function ResetPasswordPage() {
             type={showPassword ? 'text' : 'password'}
             autoComplete="new-password"
             placeholder=" "
-            maxLength={200}
+            maxLength={maxPasswordLength}
             required
             value={confirmPassword}
             onChange={(event) => setConfirmPassword(event.target.value)}

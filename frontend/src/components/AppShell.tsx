@@ -69,7 +69,7 @@ export function AppShell() {
               <p>Manage access</p>
               <NavLink to="/employees">
                 <Users />
-                Employees
+                Users
               </NavLink>
             </>
           )}
@@ -85,7 +85,9 @@ export function AppShell() {
             <p className="truncate text-sm font-semibold" title={employee.name}>
               {employee.name}
             </p>
-            <p className="text-xs font-normal text-neutral-600 capitalize">{employee.role}</p>
+            <p className="text-xs font-normal text-neutral-600">
+              {employee.role === 'admin' ? 'Admin' : 'User'}
+            </p>
           </div>
           <button
             type="button"
@@ -143,11 +145,13 @@ export function AppShell() {
             <Dialog.Title className="text-base font-semibold">Account</Dialog.Title>
             <p className="mt-3 text-sm font-semibold">{employee.name}</p>
             <p className="truncate text-sm text-neutral-500">{employee.email}</p>
-            <p className="mt-1 text-xs font-medium tracking-wide text-neutral-500 uppercase">{employee.role}</p>
+            <p className="mt-1 text-xs font-medium tracking-wide text-neutral-500 uppercase">
+              {employee.role === 'admin' ? 'Admin' : 'User'}
+            </p>
             {employee.role === 'admin' ? (
               <Link to="/employees" className="more-link" onClick={() => setMoreOpen(false)}>
                 <Users />
-                Employees
+                Users
               </Link>
             ) : null}
             <button

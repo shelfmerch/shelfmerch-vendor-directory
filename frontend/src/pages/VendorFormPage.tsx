@@ -32,7 +32,7 @@ export function VendorFormPage({ mode }: { mode: 'create' | 'edit' }) {
           <h1>{title}</h1>
           <p className="page-subtitle mt-1 text-sm font-normal text-neutral-500">
             {mode === 'create'
-              ? 'Add a supplier that every ShelfMerch employee can use.'
+              ? 'Add a supplier that every ShelfMerch user can use.'
               : 'Update the shared supplier record. Status is changed separately.'}
           </p>
         </div>

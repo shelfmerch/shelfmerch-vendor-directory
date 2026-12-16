@@ -1,8 +1,8 @@
 # ShelfMerch Supplier Directory
 
-Internal application for ShelfMerch employees to keep supplier contacts, order minimums, categories, catalogs, and price lists in one place.
+Internal application for ShelfMerch users to keep supplier contacts, order minimums, categories, catalogs, and price lists in one place.
 
-Employees sign in with invitation-based accounts. Supplier records, category administration, supplier search, and private catalog uploads are available.
+Users sign in with invitation-based accounts. Supplier records, category administration, supplier search, and private catalog uploads are available.
 
 ## Applications
 
@@ -54,7 +54,7 @@ Leave `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` blank in development. The API
 
 `BANK_DETAILS_KEY` is separate from the JWT secrets. Leave it blank until an administrator needs to store bank details. Generate a 32-byte key locally, encode it as base64, and put it only in `backend/.env`. Until that key is set, supplier saves still work, and a request that includes bank details returns `503` with `Bank detail storage is not configured.` The API does not store bank details in plaintext.
 
-Invitation and password-reset links use `APP_URL`, which defaults to `FRONTEND_URL`. Email is sent with Nodemailer. Set `EMAIL_SERVICE=gmail`, `EMAIL_USER`, `EMAIL_PASSWORD`, and `EMAIL_FROM` to use Gmail SMTP. Optional `EMAIL_HOST`, `EMAIL_PORT`, and `EMAIL_SECURE` override the service defaults. The examples contain placeholders only. The API never logs mailbox credentials, invitation links, or reset tokens. If those mailbox values are missing, employee invitations are refused and the login page hides the password-reset link.
+Invitation and password-reset links use `APP_URL`, which defaults to `FRONTEND_URL`. Email is sent with Nodemailer. Set `EMAIL_SERVICE=gmail`, `EMAIL_USER`, `EMAIL_PASSWORD`, and `EMAIL_FROM` to use Gmail SMTP. Optional `EMAIL_HOST`, `EMAIL_PORT`, and `EMAIL_SECURE` override the service defaults. The examples contain placeholders only. The API never logs mailbox credentials, invitation links, or reset tokens. If those mailbox values are missing, user invitations are refused and the login page hides the password-reset link.
 
 ## Scripts
 
@@ -111,7 +111,7 @@ Seed the development categories:
 npm run seed:categories --prefix backend
 ```
 
-The seed is idempotent. Running it again inserts only categories whose names are not already present. It does not rename, replace, or delete existing categories. It runs only against `shelfmerch_vendors_dev` and refuses a production database. It does not run automatically when the API starts, and it does not create suppliers or employee accounts.
+The seed is idempotent. Running it again inserts only categories whose names are not already present. It does not rename, replace, or delete existing categories. It runs only against `shelfmerch_vendors_dev` and refuses a production database. It does not run automatically when the API starts, and it does not create suppliers or user accounts.
 
 Categories: Apparel, Aprons, Corporate Gifts, Printing, Bags, Handmade Choclates & Foods, Caps, Metal Sheets, Mugs, Totebags, DTF Film & Sublimation, Machinery, Beauty Products, Packaging, Toys, Socks, T-Shirts, Employee Kits, Hoodies, and Backpacks.
 
@@ -119,49 +119,49 @@ Run the seed command when you want missing development categories inserted. It d
 
 ## Authentication
 
-Employees sign in with email and password. There is no public registration and no supplier login. Passwords are stored with Argon2id. Access and refresh tokens are HTTP-only cookies (`SameSite=Lax`, `Secure` in production) and are not returned in JSON or stored in browser storage.
+Users sign in with email and password. There is no public registration and no supplier login. New passwords must be at least 6 characters and may include letters, numbers, and special characters. Passwords are stored with Argon2id. Access and refresh tokens are HTTP-only cookies (`SameSite=Lax`, `Secure` in production) and are not returned in JSON or stored in browser storage.
 
 | Method | Path                           | Purpose                                                           |
 | ------ | ------------------------------ | ----------------------------------------------------------------- |
 | `GET`  | `/api/v1/auth/csrf`            | Issue the CSRF token required for state-changing requests         |
 | `POST` | `/api/v1/auth/login`           | Sign in and set authentication cookies                            |
 | `POST` | `/api/v1/auth/logout`          | Revoke the refresh session and clear cookies                      |
-| `GET`  | `/api/v1/auth/me`              | Return the signed-in employee, or `401`                           |
+| `GET`  | `/api/v1/auth/me`              | Return the signed-in user, or `401`                               |
 | `POST` | `/api/v1/auth/refresh`         | Rotate the refresh session and issue a new access token           |
 | `GET`  | `/api/v1/auth/email-status`    | Report whether outbound email is configured, without mailbox details |
 | `POST` | `/api/v1/auth/forgot-password` | Accept a reset request without revealing whether the email exists    |
 | `POST` | `/api/v1/auth/reset-password`  | Consume a single-use reset token                                     |
 | `GET`  | `/api/v1/auth/invitations/validate` | Check an invitation token before password creation               |
-| `POST` | `/api/v1/auth/invitations/accept`   | Create the employee account from a valid invitation             |
+| `POST` | `/api/v1/auth/invitations/accept`   | Create the user account from a valid invitation                 |
 
 Login is limited to 20 attempts per 15 minutes. Unknown emails, wrong passwords, inactive accounts, and people who have only been invited all return `401` with `Invalid email or password`. Admin-only permissions return `403`.
 
 Password reset tokens are hashed, expire after 30 minutes, and can be used once. A successful reset revokes existing sessions. When email is configured, the login page links to `/forgot-password`. A reset request then uses one generic response whether or not that email has an account. When email is not configured, every request reports delivery as `pending` and does not reveal whether the account exists. If sending fails, the public response stays the same as a request for an unknown address. The API records that the message was not sent without including the address or reset link.
 
-Administrators manage access at `/employees`:
+Administrators manage users at `/employees`:
 
 | Method  | Path                                      | Purpose                                      |
 | ------- | ----------------------------------------- | -------------------------------------------- |
 | `GET`   | `/api/v1/users`                           | List accounts and outstanding invitations    |
-| `POST`  | `/api/v1/users/invite`                    | Invite an employee and send the email        |
+| `POST`  | `/api/v1/users/invite`                    | Invite a user and send the email             |
 | `POST`  | `/api/v1/users/invitations/:id/resend`    | Replace the token, refresh expiry, and resend |
 | `POST`  | `/api/v1/users/invitations/:id/revoke`    | Revoke a pending invitation                  |
-| `PATCH` | `/api/v1/users/:id`                       | Update an employee's name or role            |
+| `PATCH` | `/api/v1/users/:id`                       | Update a user's name or role                 |
 | `PATCH` | `/api/v1/users/:id/status`                | Activate or deactivate an existing account   |
 
-Employees cannot call these routes. An administrator cannot remove their own access, and the last active administrator cannot be demoted or deactivated.
+Non-administrators cannot call these routes. An administrator cannot remove their own access, and the last active administrator cannot be demoted or deactivated.
 
-Refresh sessions are stored in `sessions` (`userId`, SHA-256 `tokenHash`, `expiresAt`, `revokedAt`). Reset tokens are stored in `password_reset_tokens` (`userId`, SHA-256 `tokenHash`, `expiresAt`, `usedAt`). Pending invitations are stored in `employee_invitations` (`name`, `email`, `role`, SHA-256 `tokenHash`, `invitedBy`, `expiresAt`, `acceptedAt`, `revokedAt`). Invitations expire after 48 hours. Only one outstanding invitation is allowed per email. Raw tokens are never stored. Accepting an invitation creates the user with the name, email, and role from that invitation, then marks it used. The new employee is not signed in automatically.
+Refresh sessions are stored in `sessions` (`userId`, SHA-256 `tokenHash`, `expiresAt`, `revokedAt`). Reset tokens are stored in `password_reset_tokens` (`userId`, SHA-256 `tokenHash`, `expiresAt`, `usedAt`). Pending invitations are stored in `employee_invitations` (`name`, `email`, `role`, SHA-256 `tokenHash`, `invitedBy`, `expiresAt`, `acceptedAt`, `revokedAt`). Invitations expire after 48 hours. Only one outstanding invitation is allowed per email. Raw tokens are never stored. Accepting an invitation creates the user with the name, email, and role from that invitation, then marks it used. The new user is not signed in automatically.
 
 ### First administrator
 
-Run this only against `shelfmerch_vendors_dev`. It is not run on startup and it does not create employee accounts.
+Run this only against `shelfmerch_vendors_dev`. It is not run on startup and it does not create user accounts.
 
 ```bash
 npm run create-admin --prefix backend
 ```
 
-The command prompts for a name, email, and masked password. To supply them without a prompt, set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the shell first, then remove `ADMIN_PASSWORD` from the environment. The command refuses any database other than `shelfmerch_vendors_dev`, rejects duplicate emails, and never prints the password or its hash.
+The command prompts for a name, email, and masked password (minimum 6 characters). To supply them without a prompt, set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in the shell first, then remove `ADMIN_PASSWORD` from the environment. The command refuses any database other than `shelfmerch_vendors_dev`, rejects duplicate emails, and never prints the password or its hash.
 
 ## Project layout
 
@@ -182,25 +182,25 @@ Product requirements live in [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md). The s
 
 ## Suppliers
 
-Every active employee can view the same supplier records. Only an administrator can create or change them. `createdBy` and `updatedBy` are accountability fields, not visibility rules.
+Every active user can view the same supplier records. Only an administrator can create or change them. `createdBy` and `updatedBy` are accountability fields, not visibility rules.
 
 | Method | Path | Who |
 | --- | --- | --- |
 | `POST` | `/api/v1/vendors` | Admin only. Creates an active supplier |
-| `GET` | `/api/v1/vendors` | Admin and employee. Paginated shared list, search, and filters |
-| `GET` | `/api/v1/vendors/filter-options` | Admin and employee. Location and category choices from supplier data |
-| `GET` | `/api/v1/vendors/:id` | Admin and employee. Includes bank-detail state, not the plaintext |
-| `GET` | `/api/v1/vendors/:id/bank-details` | Admin and employee. Decrypted bank details, `Cache-Control: no-store` |
+| `GET` | `/api/v1/vendors` | Admin and user. Paginated shared list, search, and filters |
+| `GET` | `/api/v1/vendors/filter-options` | Admin and user. Location and category choices from supplier data |
+| `GET` | `/api/v1/vendors/:id` | Admin and user. Includes bank-detail state, not the plaintext |
+| `GET` | `/api/v1/vendors/:id/bank-details` | Admin and user. Decrypted bank details, `Cache-Control: no-store` |
 | `PATCH` | `/api/v1/vendors/:id` | Admin only. Partial edit, not status |
 | `PATCH` | `/api/v1/vendors/:id/status` | Admin only. `active` or `inactive` |
-| `GET` | `/api/v1/categories` | Admin and employee. Active categories by default. `counts=true` adds supplier counts |
+| `GET` | `/api/v1/categories` | Admin and user. Active categories by default. `counts=true` adds supplier counts |
 | `POST` | `/api/v1/categories` | Admin only |
 | `PATCH` | `/api/v1/categories/:id` | Admin only. Rename, same id |
 | `PATCH` | `/api/v1/categories/:id/status` | Admin only. Activate or deactivate |
 
 List queries accept `page`, `limit` (default 20, maximum 100), `search`, `categoryId`, `country`, `state`, `city`, `status`, `sortBy` (`companyName`, `country`, `createdAt`, `updatedAt`), and `sortOrder` (`asc` or `desc`). The default sort is `createdAt` descending. Several category ids use `categoryId=id1,id2` and match a supplier in any of those categories. Other filters combine with AND.
 
-A normal category list returns `{ id, name, isActive }` for active categories. `counts=true` adds `vendorCount` for active categories, including a search. Administrators can pass `status` or `search` to include inactive categories, supplier counts, and timestamps. Employees cannot request inactive categories or change categories. Renaming a category keeps its id, so supplier responses show the new name without rewriting supplier records. Deactivation hides a category from the add-supplier list and does not delete existing associations.
+A normal category list returns `{ id, name, isActive }` for active categories. `counts=true` adds `vendorCount` for active categories, including a search. Administrators can pass `status` or `search` to include inactive categories, supplier counts, and timestamps. Non-administrators cannot request inactive categories or change categories. Renaming a category keeps its id, so supplier responses show the new name without rewriting supplier records. Deactivation hides a category from the add-supplier list and does not delete existing associations.
 
 A supplier requires a company name and at least one active category. Mobile number, country, and the other business fields are optional so older spreadsheet rows can be entered without inventing missing values. Several phone numbers in one cell stay in that field, separated by commas, slashes, or the words `and` or `or`. Each number is checked. The original text is stored.
 
@@ -208,11 +208,11 @@ Search uses the same box for company name, contacts, phone numbers, email, locat
 
 Create and update responses include `warnings.duplicates` when another supplier has the same company name, the same email, or any of the same mobile numbers. A blank mobile number or email does not match other blank values. The save still succeeds. There is no supplier or category delete endpoint.
 
-Bank details are accepted only from an administrator and encrypted with AES-256-GCM. Active administrators and employees reveal them from `GET /api/v1/vendors/:id/bank-details`. List and search responses omit them. An employee who creates or edits a supplier receives `403`, and nothing in that request is saved.
+Bank details are accepted only from an administrator and encrypted with AES-256-GCM. Active administrators and users reveal them from `GET /api/v1/vendors/:id/bank-details`. List and search responses omit them. A non-administrator who creates or edits a supplier receives `403`, and nothing in that request is saved.
 
 ## Documents
 
-Catalogs and other supplier files are optional. The browser uploads each file directly to a private S3 bucket after the API issues a short-lived authorization. The API confirms the object before the document appears on the supplier. Every active employee can list, preview, and download the same documents. Only an administrator can upload, confirm, or remove one. Files are not malware-scanned. See [docs/S3_SETUP.md](docs/S3_SETUP.md).
+Catalogs and other supplier files are optional. The browser uploads each file directly to a private S3 bucket after the API issues a short-lived authorization. The API confirms the object before the document appears on the supplier. Every active user can list, preview, and download the same documents. Only an administrator can upload, confirm, or remove one. Files are not malware-scanned. See [docs/S3_SETUP.md](docs/S3_SETUP.md).
 
 If `AWS_REGION` and `AWS_S3_BUCKET` are blank, supplier and category features keep working. Upload, preview, download, and removal return `503` with `Document storage is not configured.`
 

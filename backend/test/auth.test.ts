@@ -246,11 +246,38 @@ describe('authentication configuration', () => {
     await assert.rejects(
       () =>
         provisionInitialAdmin(
+          { name: 'Ada', email: 'ada@example.com', password: '12345', role: 'employee' },
+          testDatabaseName,
+        ),
+      (error: unknown) => error instanceof Error && error.name === 'ZodError',
+    )
+    await assert.rejects(
+      () =>
+        provisionInitialAdmin(
           { name: 'Ada', email: 'ada@example.com', password: 'short', role: 'employee' },
           testDatabaseName,
         ),
       (error: unknown) => error instanceof Error && error.name === 'ZodError',
     )
+  })
+
+  it('accepts a six-character administrator password and rejects five characters', async () => {
+    const { adminProvisionSchema } = await import('../src/modules/auth/auth.schemas.js')
+    assert.equal(adminProvisionSchema.safeParse({
+      name: 'Ada',
+      email: 'ada@example.com',
+      password: '12345',
+    }).success, false)
+    assert.equal(adminProvisionSchema.safeParse({
+      name: 'Ada',
+      email: 'ada@example.com',
+      password: '123456',
+    }).success, true)
+    assert.equal(adminProvisionSchema.safeParse({
+      name: 'Ada',
+      email: 'ada@example.com',
+      password: 'abc!@#longer',
+    }).success, true)
   })
 })
 

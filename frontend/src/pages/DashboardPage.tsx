@@ -161,7 +161,7 @@ export function DashboardPage() {
               </Link>
               {employee?.role === 'admin' && (
                 <Link to="/employees">
-                  Manage employees <ChevronRight />
+                  Manage users <ChevronRight />
                 </Link>
               )}
             </div>

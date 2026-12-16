@@ -9,6 +9,7 @@ import {
   passwordResetLink,
 } from '../email/templates.js'
 import { PasswordReset } from '../auth/password-reset.model.js'
+import { newPasswordSchema } from '../auth/password-policy.js'
 import { hashPassword } from '../auth/passwords.js'
 import { revokeEmployeeSessions } from '../auth/auth.service.js'
 import { createOpaqueToken, hashToken, passwordResetTtlMs } from '../auth/tokens.js'
@@ -42,8 +43,8 @@ const statusSchema = z
 const acceptSchema = z
   .object({
     token: z.string().trim().min(20).max(500),
-    password: z.string().min(12).max(200),
-    confirmPassword: z.string().min(12).max(200),
+    password: newPasswordSchema,
+    confirmPassword: newPasswordSchema,
   })
   .strict()
   .refine((value) => value.password === value.confirmPassword, {
