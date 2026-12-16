@@ -11,6 +11,10 @@ import { emailStatus } from '@/services/employees'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+const defaultLanding = '/dashboard'
+
+const publicAuthPaths = new Set(['/login', '/forgot-password', '/reset-password', '/accept-invitation'])
+
 type LoginState = {
   notice?: string
   email?: string
@@ -30,11 +34,56 @@ const readLoginState = (value: unknown): LoginState => {
   }
 }
 
+/** Internal app path only — blocks open redirects and auth-page loops. */
+const safeReturnPath = (value: unknown): string | null => {
+  if (!value || typeof value !== 'object' || !('from' in value)) {
+    return null
+  }
+
+  const from = (value as { from?: unknown }).from
+  let target: { pathname: string; search: string; hash: string } | null = null
+
+  if (typeof from === 'string') {
+    if (!from.startsWith('/') || from.startsWith('//')) {
+      return null
+    }
+    try {
+      const url = new URL(from, 'http://local.invalid')
+      target = { pathname: url.pathname, search: url.search, hash: url.hash }
+    } catch {
+      return null
+    }
+  } else if (
+    from &&
+    typeof from === 'object' &&
+    'pathname' in from &&
+    typeof (from as { pathname: unknown }).pathname === 'string'
+  ) {
+    const location = from as { pathname: string; search?: unknown; hash?: unknown }
+    target = {
+      pathname: location.pathname,
+      search: typeof location.search === 'string' ? location.search : '',
+      hash: typeof location.hash === 'string' ? location.hash : '',
+    }
+  }
+
+  if (!target) {
+    return null
+  }
+
+  if (!target.pathname.startsWith('/') || target.pathname.startsWith('//') || publicAuthPaths.has(target.pathname)) {
+    return null
+  }
+
+  return `${target.pathname}${target.search}${target.hash}`
+}
+
 export function LoginPage() {
   const { employee, loading, login, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const loginState = readLoginState(location.state)
+  const nextPath = safeReturnPath(location.state) ?? defaultLanding
   const sessionExpired = new URLSearchParams(location.search).get('session') === 'expired'
   const notice =
     loginState.notice ?? (sessionExpired ? 'Your session expired. Sign in again.' : null)
@@ -113,7 +162,7 @@ export function LoginPage() {
   }
 
   if (employee) {
-    return <Navigate to="/vendors" replace />
+    return <Navigate to={nextPath} replace />
   }
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -145,7 +194,7 @@ export function LoginPage() {
       await login(trimmedEmail, password)
       notify('Logged in')
       setEntered(true)
-      await navigate('/dashboard', { replace: true })
+      await navigate(nextPath, { replace: true })
     } catch (caught) {
       const message = caught instanceof ApiError ? caught.message : 'Unable to sign in right now.'
       setError(message)
@@ -155,7 +204,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Welcome back">
+    <AuthLayout title="Welcome back 👋">
       {notice && (
         <p role="status" className="mb-5 text-sm">
           {notice}
