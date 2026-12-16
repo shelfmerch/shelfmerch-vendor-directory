@@ -9,6 +9,7 @@ import type { VendorListQuery } from '@/types/vendor'
 
 export function DashboardPage() {
   const { employee } = useAuth()
+  const firstName = employee?.name?.trim().split(/\s+/)[0]
   const recentQuery = useMemo<VendorListQuery>(
     () => ({ page: 1, limit: 5, sortBy: 'createdAt', sortOrder: 'desc' }),
     [],
@@ -30,7 +31,7 @@ export function DashboardPage() {
   return (
     <section>
       <header className="page-heading dashboard-heading">
-        <h1>Dashboard</h1>
+        <h1>Welcome back{firstName && `, ${firstName}`} 👋</h1>
       </header>
       <div className="dashboard">
         <div className="grid min-w-0 content-start gap-4">

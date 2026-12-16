@@ -22,24 +22,10 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
         </div>
         <footer className="text-center text-[13px] leading-5 text-slate-700">
           <p>&copy; {new Date().getFullYear()} ShelfMerch. All rights reserved.</p>
-          <div className="mt-1 flex justify-center gap-3 underline-offset-2">
-            <a
-              className="underline hover:text-black"
-              href="https://shelfmerch.com/terms-of-conditions"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Terms of Service
-            </a>
+          <div className="mt-1 flex justify-center gap-3">
+            <span>Terms of Service</span>
             <span aria-hidden="true">&middot;</span>
-            <a
-              className="underline hover:text-black"
-              href="https://shelfmerch.com/privacy-policy"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Privacy Policy
-            </a>
+            <span>Privacy Policy</span>
           </div>
         </footer>
       </section>

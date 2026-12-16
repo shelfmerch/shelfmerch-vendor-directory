@@ -107,11 +107,20 @@
 
 @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
   .login-layout {
+    position: relative;
     grid-template-columns: max(390px, 36.8%) 1fr;
   }
 
+  .auth-panel::before {
+    content: "";
+    height: 30px;
+  }
+
   .auth-panel > img {
-    margin-left: clamp(-36px, 214px - 18.4vw, 0px);
+    position: absolute;
+    top: 26px;
+    left: 23px;
+    width: 146px;
   }
 
   .login-art {
