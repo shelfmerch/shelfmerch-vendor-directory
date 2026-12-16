@@ -36,9 +36,9 @@ export function DashboardPage() {
         <div className="grid min-w-0 content-start gap-4">
           <section className="panel">
             <header>
-              <h2>Recent vendors</h2>
+              <h2>Recent suppliers</h2>
               <Link to="/vendors">
-                <span className="max-[800px]:hidden">View all vendors</span>
+                <span className="max-[800px]:hidden">View all suppliers</span>
                 <span className="min-[801px]:hidden">View all</span>
                 <ChevronRight />
               </Link>
@@ -53,7 +53,7 @@ export function DashboardPage() {
                   <div className="min-w-0">
                     <p className="truncate font-medium">{vendor.companyName}</p>
                     <p className="truncate text-sm text-muted-foreground">
-                      {[vendor.city, vendor.country].filter(Boolean).join(', ')}
+                      {[vendor.city, vendor.state, vendor.country].filter(Boolean).join(', ')}
                     </p>
                     {vendor.categories.length > 0 ? (
                       <div className="mt-1.5 flex flex-wrap gap-1">
@@ -72,16 +72,16 @@ export function DashboardPage() {
               <div className="empty">
                 <Store />
                 {recent.loading
-                  ? 'Loading vendors…'
+                  ? 'Loading suppliers…'
                   : recent.error
                     ? recent.error
-                    : 'No vendors yet'}
+                    : 'No suppliers yet'}
               </div>
             )}
           </section>
           <section className="panel desktop-categories">
             <header>
-              <h2>Vendor categories</h2>
+              <h2>Supplier categories</h2>
             </header>
             {list?.length ? (
               <ul className="category-list">
@@ -136,11 +136,11 @@ export function DashboardPage() {
               <h2>Directory overview</h2>
             </header>
             <dl className="counts">
-              <dt>Active vendors</dt>
+              <dt>Active suppliers</dt>
               <dd>{activeCount ?? '—'}</dd>
-              <dt>Inactive vendors</dt>
+              <dt>Inactive suppliers</dt>
               <dd>{inactiveCount ?? '—'}</dd>
-              <dt className="font-semibold">Total vendors</dt>
+              <dt className="font-semibold">Total suppliers</dt>
               <dd>
                 <Link to="/vendors">{total ?? '—'}</Link>
               </dd>
@@ -157,7 +157,7 @@ export function DashboardPage() {
             </header>
             <div className="grid gap-4 p-4">
               <Link to="/vendors">
-                Vendor directory <ChevronRight />
+                Supplier directory <ChevronRight />
               </Link>
               {employee?.role === 'admin' && (
                 <Link to="/employees">

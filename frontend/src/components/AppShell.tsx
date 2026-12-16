@@ -58,7 +58,7 @@ export function AppShell() {
           </NavLink>
           <NavLink to="/vendors">
             <Store />
-            Vendors
+            Suppliers
           </NavLink>
           <NavLink to="/categories">
             <Tags />
@@ -121,7 +121,7 @@ export function AppShell() {
         </NavLink>
         <NavLink to="/vendors">
           <Store />
-          Vendors
+          Suppliers
         </NavLink>
         <NavLink to="/categories">
           <Tags />

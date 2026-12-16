@@ -104,7 +104,7 @@ export function validateVendorForm(values: VendorFormValues): Record<string, str
   const email = values.email.trim()
 
   if (!companyName) {
-    errors.companyName = 'Enter the vendor name.'
+    errors.companyName = 'Enter the supplier name.'
   } else if (companyName.length > 200) {
     errors.companyName = 'Use 200 characters or fewer.'
   }

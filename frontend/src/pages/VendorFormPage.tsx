@@ -9,7 +9,7 @@ export function VendorFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const { id } = useParams()
   const categories = useCategories()
   const details = useVendor(mode === 'edit' ? (id ?? null) : null)
-  const title = mode === 'create' ? 'Add Vendor' : 'Edit Vendor'
+  const title = mode === 'create' ? 'Add Supplier' : 'Edit Supplier'
   const [dirty, setDirty] = useState(false)
   const onDirtyChange = useCallback((next: boolean) => setDirty(next), [])
   const backTo = mode === 'edit' && id ? `/vendors?vendor=${id}` : '/vendors'
@@ -33,7 +33,7 @@ export function VendorFormPage({ mode }: { mode: 'create' | 'edit' }) {
           <p className="page-subtitle mt-1 text-sm font-normal text-neutral-500">
             {mode === 'create'
               ? 'Add a supplier that every ShelfMerch employee can use.'
-              : 'Update the shared vendor record. Status is changed separately.'}
+              : 'Update the shared supplier record. Status is changed separately.'}
           </p>
         </div>
       </header>
@@ -50,7 +50,7 @@ export function VendorFormPage({ mode }: { mode: 'create' | 'edit' }) {
           <div className="empty">
             <p role="alert">{details.error}</p>
             <Button type="button" variant="outline" asChild>
-              <Link to="/vendors">Back to vendors</Link>
+              <Link to="/vendors">Back to suppliers</Link>
             </Button>
           </div>
         </div>

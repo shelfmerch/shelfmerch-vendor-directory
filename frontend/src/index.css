@@ -1717,6 +1717,9 @@ textarea.directory-control {
   from { transform: translateX(-100%); }
   to { transform: translateX(300%); }
 }
+.document-upload-panel {
+  width: 100%;
+}
 .document-empty {
   display: grid;
   justify-items: center;
@@ -1754,16 +1757,6 @@ textarea.directory-control {
   font-size: 13px;
   line-height: 1.4;
   color: #737373;
-}
-.document-empty-upload {
-  margin-top: 2px;
-}
-.document-empty-meta {
-  margin: 0;
-  max-width: 18rem;
-  font-size: 12px;
-  line-height: 1.35;
-  color: #a3a3a3;
 }
 .upload-drop,
 .upload-more {

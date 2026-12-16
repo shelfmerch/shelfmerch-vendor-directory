@@ -1,8 +1,8 @@
-# ShelfMerch Vendor Directory
+# ShelfMerch Supplier Directory
 
-Internal application for ShelfMerch employees to keep vendor contacts, order minimums, categories, catalogs, and price lists in one place.
+Internal application for ShelfMerch employees to keep supplier contacts, order minimums, categories, catalogs, and price lists in one place.
 
-Employees sign in with invitation-based accounts. Vendor records, category administration, vendor search, and private catalog uploads are available.
+Employees sign in with invitation-based accounts. Supplier records, category administration, supplier search, and private catalog uploads are available.
 
 ## Applications
 
@@ -52,7 +52,7 @@ The development placeholder is `mongodb://127.0.0.1:27017/shelfmerch_vendors_dev
 
 Leave `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` blank in development. The API generates two different local secrets and appends them to `backend/.env` without printing them or changing `MONGODB_URI`. Production refuses to start when either secret is missing, weak, or identical. Access tokens expire after 15 minutes and refresh tokens after 7 days unless those durations are changed. Set `COOKIE_SECURE=true` behind HTTPS. `FRONTEND_URL` is the browser origin allowed by CORS; it defaults to `CLIENT_ORIGIN`.
 
-`BANK_DETAILS_KEY` is separate from the JWT secrets. Leave it blank until an administrator needs to store bank details. Generate a 32-byte key locally, encode it as base64, and put it only in `backend/.env`. Until that key is set, vendor saves still work, and a request that includes bank details returns `503` with `Bank detail storage is not configured.` The API does not store bank details in plaintext.
+`BANK_DETAILS_KEY` is separate from the JWT secrets. Leave it blank until an administrator needs to store bank details. Generate a 32-byte key locally, encode it as base64, and put it only in `backend/.env`. Until that key is set, supplier saves still work, and a request that includes bank details returns `503` with `Bank detail storage is not configured.` The API does not store bank details in plaintext.
 
 Invitation and password-reset links use `APP_URL`, which defaults to `FRONTEND_URL`. Email is sent with Nodemailer. Set `EMAIL_SERVICE=gmail`, `EMAIL_USER`, `EMAIL_PASSWORD`, and `EMAIL_FROM` to use Gmail SMTP. Optional `EMAIL_HOST`, `EMAIL_PORT`, and `EMAIL_SECURE` override the service defaults. The examples contain placeholders only. The API never logs mailbox credentials, invitation links, or reset tokens. If those mailbox values are missing, employee invitations are refused and the login page hides the password-reset link.
 
@@ -111,7 +111,7 @@ Seed the development categories:
 npm run seed:categories --prefix backend
 ```
 
-The seed is idempotent. Running it again inserts only categories whose names are not already present. It does not rename, replace, or delete existing categories. It runs only against `shelfmerch_vendors_dev` and refuses a production database. It does not run automatically when the API starts, and it does not create vendors or employee accounts.
+The seed is idempotent. Running it again inserts only categories whose names are not already present. It does not rename, replace, or delete existing categories. It runs only against `shelfmerch_vendors_dev` and refuses a production database. It does not run automatically when the API starts, and it does not create suppliers or employee accounts.
 
 Categories: Apparel, Aprons, Corporate Gifts, Printing, Bags, Handmade Choclates & Foods, Caps, Metal Sheets, Mugs, Totebags, DTF Film & Sublimation, Machinery, Beauty Products, Packaging, Toys, Socks, T-Shirts, Employee Kits, Hoodies, and Backpacks.
 
@@ -119,7 +119,7 @@ Run the seed command when you want missing development categories inserted. It d
 
 ## Authentication
 
-Employees sign in with email and password. There is no public registration and no vendor login. Passwords are stored with Argon2id. Access and refresh tokens are HTTP-only cookies (`SameSite=Lax`, `Secure` in production) and are not returned in JSON or stored in browser storage.
+Employees sign in with email and password. There is no public registration and no supplier login. Passwords are stored with Argon2id. Access and refresh tokens are HTTP-only cookies (`SameSite=Lax`, `Secure` in production) and are not returned in JSON or stored in browser storage.
 
 | Method | Path                           | Purpose                                                           |
 | ------ | ------------------------------ | ----------------------------------------------------------------- |
@@ -178,44 +178,44 @@ shelfmerch-vendor-directory/
 └── README.md
 ```
 
-Product requirements live in [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md). The vendor API contract is in [docs/VENDOR_API.md](docs/VENDOR_API.md). Document uploads are described in [docs/DOCUMENT_API.md](docs/DOCUMENT_API.md) and [docs/S3_SETUP.md](docs/S3_SETUP.md).
+Product requirements live in [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md). The supplier API contract is in [docs/VENDOR_API.md](docs/VENDOR_API.md). Document uploads are described in [docs/DOCUMENT_API.md](docs/DOCUMENT_API.md) and [docs/S3_SETUP.md](docs/S3_SETUP.md).
 
-## Vendors
+## Suppliers
 
-Every active employee can view the same vendor records. Only an administrator can create or change them. `createdBy` and `updatedBy` are accountability fields, not visibility rules.
+Every active employee can view the same supplier records. Only an administrator can create or change them. `createdBy` and `updatedBy` are accountability fields, not visibility rules.
 
 | Method | Path | Who |
 | --- | --- | --- |
-| `POST` | `/api/v1/vendors` | Admin only. Creates an active vendor |
+| `POST` | `/api/v1/vendors` | Admin only. Creates an active supplier |
 | `GET` | `/api/v1/vendors` | Admin and employee. Paginated shared list, search, and filters |
-| `GET` | `/api/v1/vendors/filter-options` | Admin and employee. Location and category choices from vendor data |
+| `GET` | `/api/v1/vendors/filter-options` | Admin and employee. Location and category choices from supplier data |
 | `GET` | `/api/v1/vendors/:id` | Admin and employee. Includes bank-detail state, not the plaintext |
 | `GET` | `/api/v1/vendors/:id/bank-details` | Admin and employee. Decrypted bank details, `Cache-Control: no-store` |
 | `PATCH` | `/api/v1/vendors/:id` | Admin only. Partial edit, not status |
 | `PATCH` | `/api/v1/vendors/:id/status` | Admin only. `active` or `inactive` |
-| `GET` | `/api/v1/categories` | Admin and employee. Active categories by default. `counts=true` adds vendor counts |
+| `GET` | `/api/v1/categories` | Admin and employee. Active categories by default. `counts=true` adds supplier counts |
 | `POST` | `/api/v1/categories` | Admin only |
 | `PATCH` | `/api/v1/categories/:id` | Admin only. Rename, same id |
 | `PATCH` | `/api/v1/categories/:id/status` | Admin only. Activate or deactivate |
 
-List queries accept `page`, `limit` (default 20, maximum 100), `search`, `categoryId`, `country`, `state`, `city`, `status`, `sortBy` (`companyName`, `country`, `createdAt`, `updatedAt`), and `sortOrder` (`asc` or `desc`). The default sort is `createdAt` descending. Several category ids use `categoryId=id1,id2` and match a vendor in any of those categories. Other filters combine with AND.
+List queries accept `page`, `limit` (default 20, maximum 100), `search`, `categoryId`, `country`, `state`, `city`, `status`, `sortBy` (`companyName`, `country`, `createdAt`, `updatedAt`), and `sortOrder` (`asc` or `desc`). The default sort is `createdAt` descending. Several category ids use `categoryId=id1,id2` and match a supplier in any of those categories. Other filters combine with AND.
 
-A normal category list returns `{ id, name, isActive }` for active categories. `counts=true` adds `vendorCount` for active categories, including a search. Administrators can pass `status` or `search` to include inactive categories, vendor counts, and timestamps. Employees cannot request inactive categories or change categories. Renaming a category keeps its id, so vendor responses show the new name without rewriting vendor records. Deactivation hides a category from the add-vendor list and does not delete existing associations.
+A normal category list returns `{ id, name, isActive }` for active categories. `counts=true` adds `vendorCount` for active categories, including a search. Administrators can pass `status` or `search` to include inactive categories, supplier counts, and timestamps. Employees cannot request inactive categories or change categories. Renaming a category keeps its id, so supplier responses show the new name without rewriting supplier records. Deactivation hides a category from the add-supplier list and does not delete existing associations.
 
-A vendor requires a company name and at least one active category. Mobile number, country, and the other business fields are optional so older spreadsheet rows can be entered without inventing missing values. Several phone numbers in one cell stay in that field, separated by commas, slashes, or the words `and` or `or`. Each number is checked. The original text is stored.
+A supplier requires a company name and at least one active category. Mobile number, country, and the other business fields are optional so older spreadsheet rows can be entered without inventing missing values. Several phone numbers in one cell stay in that field, separated by commas, slashes, or the words `and` or `or`. Each number is checked. The original text is stored.
 
 Search uses the same box for company name, contacts, phone numbers, email, location, category, products offered, and tax registration number. It does not search bank details or product links.
 
-Create and update responses include `warnings.duplicates` when another vendor has the same company name, the same email, or any of the same mobile numbers. A blank mobile number or email does not match other blank values. The save still succeeds. There is no vendor or category delete endpoint.
+Create and update responses include `warnings.duplicates` when another supplier has the same company name, the same email, or any of the same mobile numbers. A blank mobile number or email does not match other blank values. The save still succeeds. There is no supplier or category delete endpoint.
 
-Bank details are accepted only from an administrator and encrypted with AES-256-GCM. Active administrators and employees reveal them from `GET /api/v1/vendors/:id/bank-details`. List and search responses omit them. An employee who creates or edits a vendor receives `403`, and nothing in that request is saved.
+Bank details are accepted only from an administrator and encrypted with AES-256-GCM. Active administrators and employees reveal them from `GET /api/v1/vendors/:id/bank-details`. List and search responses omit them. An employee who creates or edits a supplier receives `403`, and nothing in that request is saved.
 
 ## Documents
 
-Catalogs and other vendor files are optional. The browser uploads each file directly to a private S3 bucket after the API issues a short-lived authorization. The API confirms the object before the document appears on the vendor. Every active employee can list, preview, and download the same documents. Only an administrator can upload, confirm, or remove one. Files are not malware-scanned. See [docs/S3_SETUP.md](docs/S3_SETUP.md).
+Catalogs and other supplier files are optional. The browser uploads each file directly to a private S3 bucket after the API issues a short-lived authorization. The API confirms the object before the document appears on the supplier. Every active employee can list, preview, and download the same documents. Only an administrator can upload, confirm, or remove one. Files are not malware-scanned. See [docs/S3_SETUP.md](docs/S3_SETUP.md).
 
-If `AWS_REGION` and `AWS_S3_BUCKET` are blank, vendor and category features keep working. Upload, preview, download, and removal return `503` with `Document storage is not configured.`
+If `AWS_REGION` and `AWS_S3_BUCKET` are blank, supplier and category features keep working. Upload, preview, download, and removal return `503` with `Document storage is not configured.`
 
 ## Next phase
 
-AWS credentials and a development bucket are still unset, so live document upload has not been verified. Malware scanning is not configured. Do not add public registration, vendor login, Excel import, or a public document URL.
+AWS credentials and a development bucket are still unset, so live document upload has not been verified. Malware scanning is not configured. Do not add public registration, supplier login, Excel import, or a public document URL.

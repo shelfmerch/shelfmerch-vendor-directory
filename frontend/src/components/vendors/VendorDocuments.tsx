@@ -3,7 +3,6 @@ import { DocumentPicker } from '@/components/vendors/DocumentPicker'
 import { Button } from '@/components/ui/button'
 import {
   formatFileSize,
-  maxDocumentBytes,
   queueDocuments,
   uploadQueuedDocument,
   uploadQueuedDocuments,
@@ -27,7 +26,6 @@ import {
   FolderOpen,
   MoreHorizontal,
   Plus,
-  Upload,
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -107,6 +105,7 @@ export function VendorDocuments({ vendorId, isAdmin }: { vendorId: string; isAdm
 
   const empty = !loading && !error && documents.length === 0
   const showHeaderUpload = isAdmin && !loading && !error && documents.length > 0
+  const refreshDocuments = () => setReloadKey((value) => value + 1)
 
   return (
     <section className="min-w-0">
@@ -128,29 +127,18 @@ export function VendorDocuments({ vendorId, isAdmin }: { vendorId: string; isAdm
           {error}
         </p>
       ) : null}
-      {empty ? (
+      {empty && isAdmin ? (
+        <div className="document-upload-panel min-w-0">
+          <UploadPanel vendorId={vendorId} onUploaded={refreshDocuments} />
+        </div>
+      ) : null}
+      {empty && !isAdmin ? (
         <div className="document-empty">
           <div className="document-empty-icon" aria-hidden="true">
             <FolderOpen />
           </div>
           <p className="document-empty-title">No documents yet</p>
-          {isAdmin ? (
-            <>
-              <p className="document-empty-copy">Upload catalogs, price lists or product images.</p>
-              <Button
-                type="button"
-                className="document-empty-upload h-8 rounded-md px-3"
-                onClick={() => setUploadOpen(true)}
-              >
-                <Upload /> Upload Documents
-              </Button>
-              <p className="document-empty-meta">
-                PDF, Excel, JPEG, PNG, or WebP · Max {formatFileSize(maxDocumentBytes)} per file
-              </p>
-            </>
-          ) : (
-            <p className="document-empty-copy">No catalogs or documents have been added for this vendor.</p>
-          )}
+          <p className="document-empty-copy">No catalogs or documents have been added for this supplier.</p>
         </div>
       ) : null}
       <ul className="grid gap-2">
@@ -199,11 +187,7 @@ export function VendorDocuments({ vendorId, isAdmin }: { vendorId: string; isAdm
         })}
       </ul>
       {uploadOpen ? (
-        <UploadDialog
-          vendorId={vendorId}
-          onClose={() => setUploadOpen(false)}
-          onUploaded={() => setReloadKey((value) => value + 1)}
-        />
+        <UploadDialog vendorId={vendorId} onClose={() => setUploadOpen(false)} onUploaded={refreshDocuments} />
       ) : null}
       {preview ? (
         <PreviewDialog document={preview} onClose={() => setPreview(null)} onDownload={() => void openDownload(preview.id)} />
@@ -211,7 +195,7 @@ export function VendorDocuments({ vendorId, isAdmin }: { vendorId: string; isAdm
       {removing ? (
         <ConfirmDialog
           title="Remove document"
-          body={`${removing.fileName} will be removed for every ShelfMerch employee. The vendor record stays.`}
+          body={`${removing.fileName} will be removed for every ShelfMerch employee. The supplier record stays.`}
           confirmLabel="Remove"
           pending={pending}
           onCancel={() => {
@@ -241,19 +225,21 @@ type Row = QueuedDocument & {
   done: boolean
 }
 
-function UploadDialog({
+function UploadPanel({
   vendorId,
-  onClose,
   onUploaded,
+  onCancel,
 }: {
   vendorId: string
-  onClose: () => void
   onUploaded: () => void
+  onCancel?: () => void
 }) {
   const [rows, setRows] = useState<Row[]>([])
   const [notice, setNotice] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => () => abortRef.current?.abort(), [])
 
   const addFiles = (files: File[]) => {
     const next = queueDocuments(files)
@@ -316,17 +302,69 @@ function UploadDialog({
     if (!controller.signal.aborted && result.failed === 0) {
       notify('Documents uploaded')
       onUploaded()
-      onClose()
+      onCancel?.()
       return
     }
     if (result.failed < pending.length) onUploaded()
   }
 
   return (
+    <div className="grid gap-3">
+      <DocumentPicker
+        items={rows}
+        error={notice}
+        disabled={uploading}
+        onAdd={addFiles}
+        onRemove={(key) => setRows((current) => current.filter((item) => item.key !== key))}
+        onTypeChange={(key, documentType) =>
+          setRows((current) => current.map((item) => (item.key === key ? { ...item, documentType } : item)))
+        }
+        onRetry={(key) => {
+          const row = rows.find((item) => item.key === key)
+          if (row) void uploadRow(row)
+        }}
+      />
+      {rows.length > 0 || onCancel ? (
+        <div className={`flex gap-2 ${onCancel ? 'justify-end border-t pt-3' : 'justify-end'}`}>
+          {onCancel ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 rounded-md px-3"
+              disabled={uploading}
+              onClick={() => {
+                abortRef.current?.abort()
+                onCancel()
+              }}
+            >
+              Cancel
+            </Button>
+          ) : null}
+          {rows.length > 0 ? (
+            <Button type="button" className="h-9 rounded-md px-3" busy={uploading} onClick={() => void uploadAll()}>
+              Upload Documents
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function UploadDialog({
+  vendorId,
+  onClose,
+  onUploaded,
+}: {
+  vendorId: string
+  onClose: () => void
+  onUploaded: () => void
+}) {
+  return (
     <Dialog.Root
       open
       onOpenChange={(open) => {
-        if (!open && !uploading) onClose()
+        if (!open) onClose()
       }}
     >
       <Dialog.Portal>
@@ -340,44 +378,13 @@ function UploadDialog({
             <Dialog.Close
               type="button"
               aria-label="Close"
-              disabled={uploading}
               className="grid size-8 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100"
             >
               <X size={16} />
             </Dialog.Close>
           </header>
           <div className="px-4 py-4">
-            <DocumentPicker
-              items={rows}
-              error={notice}
-              disabled={uploading}
-              onAdd={addFiles}
-              onRemove={(key) => setRows((current) => current.filter((item) => item.key !== key))}
-              onTypeChange={(key, documentType) =>
-                setRows((current) => current.map((item) => (item.key === key ? { ...item, documentType } : item)))
-              }
-              onRetry={(key) => {
-                const row = rows.find((item) => item.key === key)
-                if (row) void uploadRow(row)
-              }}
-            />
-          </div>
-          <div className="flex justify-end gap-2 border-t px-4 py-3">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-9 rounded-md px-3"
-              disabled={uploading}
-              onClick={() => {
-                abortRef.current?.abort()
-                onClose()
-              }}
-            >
-              Cancel
-            </Button>
-            <Button type="button" className="h-9 rounded-md px-3" busy={uploading} onClick={() => void uploadAll()}>
-              Upload Documents
-            </Button>
+            <UploadPanel vendorId={vendorId} onUploaded={onUploaded} onCancel={onClose} />
           </div>
         </Dialog.Content>
       </Dialog.Portal>

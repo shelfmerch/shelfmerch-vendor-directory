@@ -113,7 +113,7 @@ export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, o
                 className="truncate text-xl font-semibold tracking-[-0.03em]"
                 title={vendor?.companyName}
               >
-                {vendor?.companyName ?? (loading ? 'Loading vendor' : 'Vendor')}
+                {vendor?.companyName ?? (loading ? 'Loading supplier' : 'Supplier')}
               </Dialog.Title>
               {vendor ? (
                 <p className="mt-2">
@@ -133,7 +133,7 @@ export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, o
           </header>
 
           <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-6 py-5">
-            {loading ? <p className="text-sm text-neutral-500">Loading vendor details</p> : null}
+            {loading ? <p className="text-sm text-neutral-500">Loading supplier details</p> : null}
             {error ? (
               <p role="alert" className="text-sm text-destructive">
                 {error}
@@ -302,7 +302,7 @@ export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, o
               </Button>
               <Button className="h-10 flex-1 gap-2 rounded-lg max-[360px]:text-xs" asChild>
                 <Link to={`/vendors/${vendor.id}/edit`}>
-                  <Pencil /> Edit Vendor
+                  <Pencil /> Edit Supplier
                 </Link>
               </Button>
             </footer>

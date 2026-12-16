@@ -139,7 +139,7 @@ Returns every vendor in the application. Visibility is not filtered by the signe
 | `country` | none | Exact country, maximum 100 characters |
 | `state` | none | Exact state, maximum 100 characters |
 | `city` | none | Exact city, maximum 100 characters |
-| `sortBy` | `createdAt` | `companyName`, `country`, `createdAt`, `updatedAt` |
+| `sortBy` | `contactPersonFirst` | `contactPersonFirst`, `companyName`, `country`, `createdAt`, `updatedAt` |
 | `sortOrder` | `desc` | `asc` or `desc` |
 
 Sorting adds the vendor id as a tiebreaker, in the same direction, so the order stays stable. The default is the most recently created vendor first. MOQ is free text, so it cannot be sorted or filtered as a number.

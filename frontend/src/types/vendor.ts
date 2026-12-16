@@ -71,7 +71,7 @@ export type VendorWarnings = {
   duplicates: DuplicateWarning[]
 }
 
-export type VendorSortBy = 'companyName' | 'country' | 'createdAt' | 'updatedAt'
+export type VendorSortBy = 'companyName' | 'country' | 'createdAt' | 'updatedAt' | 'contactPersonFirst'
 export type VendorSortOrder = 'asc' | 'desc'
 
 export type VendorListQuery = {

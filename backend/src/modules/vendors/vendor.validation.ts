@@ -139,7 +139,9 @@ export const listVendorsSchema = z
     status: z.preprocess(optionalQuery, z.enum(['active', 'inactive']).optional()),
     sortBy: z.preprocess(
       optionalQuery,
-      z.enum(['companyName', 'country', 'createdAt', 'updatedAt']).default('createdAt'),
+      z
+        .enum(['companyName', 'country', 'createdAt', 'updatedAt', 'contactPersonFirst'])
+        .default('contactPersonFirst'),
     ),
     sortOrder: z.preprocess(optionalQuery, z.enum(['asc', 'desc']).default('desc')),
     search: queryText(100),

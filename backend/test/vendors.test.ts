@@ -9,6 +9,7 @@ import { testDatabaseName } from '../src/config/mongo-uri.js'
 import { hashPassword } from '../src/modules/auth/passwords.js'
 import { Category } from '../src/modules/categories/category.model.js'
 import { User } from '../src/modules/users/user.model.js'
+import { Vendor } from '../src/modules/vendors/vendor.model.js'
 
 const adminPassword = 'admin-password-123'
 const employeePassword = 'employee-password-1'
@@ -295,6 +296,84 @@ describe('vendor management', { concurrency: false }, () => {
     assert.equal(filtered.status, 400)
     assert.equal(serialized.includes('passwordHash'), false)
     assert.equal(vendors(listed.body)[0]?.createdBy?.name !== undefined, true)
+  })
+
+  it('defaults to contact person first and keeps recently added as an explicit sort', async () => {
+    const admin = await login(baseUrl, 'admin@example.com', adminPassword)
+    const employee = await login(baseUrl, 'employee@example.com', employeePassword)
+    const withContact = await send(baseUrl, admin.jar, '/api/v1/vendors', {
+      method: 'POST',
+      body: {
+        companyName: 'Contact Sort Named',
+        contactPerson: 'Priya Shah',
+        country: 'Sortland',
+        categoryIds: [apparelId],
+      },
+    })
+    const withoutContact = await send(baseUrl, admin.jar, '/api/v1/vendors', {
+      method: 'POST',
+      body: {
+        companyName: 'Contact Sort Blank',
+        country: 'Sortland',
+        categoryIds: [apparelId],
+      },
+    })
+    const whitespace = await send(baseUrl, admin.jar, '/api/v1/vendors', {
+      method: 'POST',
+      body: {
+        companyName: 'Contact Sort Spaces',
+        contactPerson: '   ',
+        country: 'Sortland',
+        categoryIds: [apparelId],
+      },
+    })
+    const olderNamed = await send(baseUrl, admin.jar, '/api/v1/vendors', {
+      method: 'POST',
+      body: {
+        companyName: 'Contact Sort Older Named',
+        contactPerson: 'Older Contact',
+        country: 'Sortland',
+        categoryIds: [apparelId],
+      },
+    })
+    await Vendor.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(vendor(olderNamed.body).id) },
+      { $set: { createdAt: new Date('2020-01-01T00:00:00.000Z') } },
+    )
+
+    const defaultSort = await send(baseUrl, employee.jar, '/api/v1/vendors?country=Sortland&limit=100')
+    const explicit = await send(
+      baseUrl,
+      employee.jar,
+      '/api/v1/vendors?country=Sortland&sortBy=contactPersonFirst&sortOrder=desc&limit=100',
+    )
+    const recent = await send(
+      baseUrl,
+      employee.jar,
+      '/api/v1/vendors?country=Sortland&sortBy=createdAt&sortOrder=desc&limit=100',
+    )
+    const names = (response: { body: { data?: unknown } }) =>
+      vendors(response.body as never).map((entry) => entry.companyName)
+    const defaultNames = names(defaultSort)
+    const namedIndex = defaultNames.indexOf('Contact Sort Named')
+    const olderNamedIndex = defaultNames.indexOf('Contact Sort Older Named')
+    const blankIndex = defaultNames.indexOf('Contact Sort Blank')
+    const spacesIndex = defaultNames.indexOf('Contact Sort Spaces')
+
+    assert.equal(withContact.status, 201)
+    assert.equal(withoutContact.status, 201)
+    assert.equal(whitespace.status, 201)
+    assert.equal(vendor(whitespace.body).contactPerson, null)
+    assert.equal(defaultSort.status, 200)
+    assert.equal(explicit.status, 200)
+    assert.equal(recent.status, 200)
+    assert.equal(defaultSort.body.pagination?.total, 4)
+    assert.deepEqual(defaultNames, names(explicit))
+    assert.equal(namedIndex < blankIndex, true)
+    assert.equal(namedIndex < spacesIndex, true)
+    assert.equal(olderNamedIndex < blankIndex, true)
+    assert.equal(namedIndex < olderNamedIndex, true)
+    assert.equal(names(recent)[0], 'Contact Sort Spaces')
   })
 
   it('returns vendor details across employees and rejects unknown ids', async () => {

@@ -89,7 +89,7 @@ export function LoginPage() {
     }
 
     return (
-      <AuthLayout title="Vendor Directory">
+      <AuthLayout title="Supplier Directory">
         {notice ? <p className="text-sm">{notice}</p> : null}
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
           This browser is signed in as {employee.name}. Sign out of this browser to continue.

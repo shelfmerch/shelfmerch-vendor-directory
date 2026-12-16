@@ -38,7 +38,7 @@ export function useVendors(query: VendorListQuery) {
           return
         }
 
-        setState({ key, error: messageFrom(error, 'Unable to load vendors.') })
+        setState({ key, error: messageFrom(error, 'Unable to load suppliers.') })
       })
 
     return () => {
@@ -80,7 +80,7 @@ export function useVendor(id: string | null) {
           return
         }
 
-        setState({ id, error: messageFrom(error, 'Unable to load this vendor.') })
+        setState({ id, error: messageFrom(error, 'Unable to load this supplier.') })
       })
 
     return () => {

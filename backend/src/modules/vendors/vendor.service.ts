@@ -445,6 +445,58 @@ export const createVendor = async (
   }
 }
 
+const populateVendorList = (ids: mongoose.Types.ObjectId[]): Promise<PopulatedVendor[]> =>
+  Vendor
+    .find({ _id: { $in: ids } })
+    .populate('categoryIds', 'name')
+    .populate('createdBy', 'name')
+    .populate('updatedBy', 'name')
+    .lean<PopulatedVendor[]>()
+    .then((rows) => {
+      const byId = new Map(rows.map((row) => [row._id.toString(), row]))
+      return ids.flatMap((id) => {
+        const row = byId.get(id.toString())
+        return row ? [row] : []
+      })
+    })
+
+const listVendorsByContactPersonFirst = async (
+  filter: mongoose.QueryFilter<VendorDocument>,
+  skip: number,
+  limit: number,
+  createdAtDirection: 1 | -1,
+): Promise<PopulatedVendor[]> => {
+  const page = await Vendor.aggregate<{ _id: mongoose.Types.ObjectId }>([
+    { $match: filter },
+    {
+      $addFields: {
+        _contactSort: {
+          $cond: [
+            {
+              $gt: [
+                {
+                  $strLenCP: {
+                    $trim: { input: { $ifNull: ['$contactPerson', ''] } },
+                  },
+                },
+                0,
+              ],
+            },
+            0,
+            1,
+          ],
+        },
+      },
+    },
+    { $sort: { _contactSort: 1, createdAt: createdAtDirection, _id: createdAtDirection } },
+    { $skip: skip },
+    { $limit: limit },
+    { $project: { _id: 1 } },
+  ])
+
+  return populateVendorList(page.map((row) => row._id))
+}
+
 export const listVendors = async (query: unknown): Promise<VendorList> => {
   const input = listVendorsSchema.parse(query)
   const filter = await vendorFilter(input)
@@ -452,15 +504,17 @@ export const listVendors = async (query: unknown): Promise<VendorList> => {
   const skip = (input.page - 1) * input.limit
   const [total, rows] = await Promise.all([
     Vendor.countDocuments(filter),
-    Vendor
-      .find(filter)
-      .sort({ [input.sortBy]: direction, _id: direction })
-      .skip(skip)
-      .limit(input.limit)
-      .populate('categoryIds', 'name')
-      .populate('createdBy', 'name')
-      .populate('updatedBy', 'name')
-      .lean<PopulatedVendor[]>(),
+    input.sortBy === 'contactPersonFirst'
+      ? listVendorsByContactPersonFirst(filter, skip, input.limit, direction)
+      : Vendor
+          .find(filter)
+          .sort({ [input.sortBy]: direction, _id: direction })
+          .skip(skip)
+          .limit(input.limit)
+          .populate('categoryIds', 'name')
+          .populate('createdBy', 'name')
+          .populate('updatedBy', 'name')
+          .lean<PopulatedVendor[]>(),
   ])
 
   return {

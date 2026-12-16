@@ -110,7 +110,7 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
     setFormError(null)
 
     if (Object.keys(nextErrors).length > 0) {
-      notify('Check the highlighted vendor details.', 'error')
+      notify('Check the highlighted supplier details.', 'error')
       return
     }
 
@@ -138,7 +138,7 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
     try {
       let savedId = vendor?.id ?? ''
       let duplicates: DuplicateWarning[] = []
-      let notice = vendor ? 'Vendor updated' : 'Vendor saved'
+      let notice = vendor ? 'Supplier updated' : 'Supplier saved'
 
       if (!vendor || Object.keys(payload).length > 0) {
         const result = vendor ? await updateVendor(vendor.id, payload) : await createVendor(payload)
@@ -150,11 +150,11 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
         const outcome = await uploadQueuedDocuments(savedId, documents, () => undefined, new AbortController().signal)
 
         if (outcome.failed > 0) {
-          notice = `Vendor saved. ${outcome.failed} ${outcome.failed === 1 ? 'document' : 'documents'} could not be uploaded. Retry from the vendor details.`
+          notice = `Supplier saved. ${outcome.failed} ${outcome.failed === 1 ? 'document' : 'documents'} could not be uploaded. Retry from the supplier details.`
         }
       }
 
-      notify(duplicates.length ? 'Vendor saved. Check possible duplicates.' : notice)
+      notify(duplicates.length ? 'Supplier saved. Check possible duplicates.' : notice)
       await navigate(`/vendors?vendor=${savedId}`, {
         state: {
           notice,
@@ -413,11 +413,11 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
       ) : null}
 
       <section className="panel">
-        <SectionHeading icon={CircleDot}>Vendor status</SectionHeading>
+        <SectionHeading icon={CircleDot}>Supplier status</SectionHeading>
         <p className="px-5 py-4 text-sm text-neutral-600">
           {mode === 'create'
-            ? 'New vendors are saved as active. Status is not part of this form.'
-            : 'Status stays as it is. Activate or deactivate the vendor from its details panel.'}
+            ? 'New suppliers are saved as active. Status is not part of this form.'
+            : 'Status stays as it is. Activate or deactivate the supplier from its details panel.'}
         </p>
       </section>
 
@@ -458,11 +458,11 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
           {pending ? (
             'Saving'
           ) : mode === 'create' ? (
-            'Save Vendor'
+            'Save Supplier'
           ) : (
             <>
               <span className="save-label-desktop">Save changes</span>
-              <span className="save-label-mobile">Save Vendor</span>
+              <span className="save-label-mobile">Save Supplier</span>
             </>
           )}
         </Button>

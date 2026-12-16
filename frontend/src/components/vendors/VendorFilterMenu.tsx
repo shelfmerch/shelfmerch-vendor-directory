@@ -102,9 +102,9 @@ export function VendorFilterMenu({
           />
         </label>
         <label className="grid gap-1 text-xs font-medium text-neutral-500">
-          Vendor status
+          Supplier status
           <DirectorySelect
-            label="Vendor status"
+            label="Supplier status"
             className="w-full"
             value={draft.status}
             options={{ '': 'All statuses', active: 'Active', inactive: 'Inactive' }}

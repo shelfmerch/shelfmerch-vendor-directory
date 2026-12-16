@@ -148,7 +148,7 @@ export function CategoriesPage() {
             ) : null}
           </div>
           <p className="categories-subtitle mt-1 text-sm font-normal text-neutral-500">
-            Organize your vendors by product category.
+            Organize your suppliers by product category.
           </p>
         </div>
         {isAdmin ? (
@@ -202,7 +202,7 @@ export function CategoriesPage() {
             <thead>
               <tr>
                 <th>Category name</th>
-                <th>Vendors</th>
+                <th>Suppliers</th>
                 {isAdmin ? <th>Status</th> : null}
                 {isAdmin ? <th>Actions</th> : null}
               </tr>
@@ -229,11 +229,11 @@ export function CategoriesPage() {
                       {category.name}
                     </Link>
                   </td>
-                  <td data-label="Vendors">
+                  <td data-label="Suppliers">
                     <Link
                       className="category-count"
                       to={`/vendors?categoryId=${category.id}`}
-                      aria-label={`${category.vendorCount} ${category.vendorCount === 1 ? 'vendor' : 'vendors'} in ${category.name}`}
+                      aria-label={`${category.vendorCount} ${category.vendorCount === 1 ? 'supplier' : 'suppliers'} in ${category.name}`}
                     >
                       {category.vendorCount}
                     </Link>
@@ -274,7 +274,7 @@ export function CategoriesPage() {
             <li key={category.id} className="category-card">
               <CategoryTile name={category.name} to={`/vendors?categoryId=${category.id}`} arrow={false}>
                 <span className="category-tile-meta">
-                  {category.vendorCount} {category.vendorCount === 1 ? 'vendor' : 'vendors'}
+                  {category.vendorCount} {category.vendorCount === 1 ? 'supplier' : 'suppliers'}
                 </span>
                 <span className="state" data-status={category.isActive ? 'active' : 'inactive'}>
                   {category.isActive ? 'Active' : 'Inactive'}
@@ -312,8 +312,8 @@ export function CategoriesPage() {
           title={statusConfirm.isActive ? 'Activate category' : 'Deactivate category'}
           body={
             statusConfirm.isActive
-              ? `${statusConfirm.category.name} will be available when adding or editing vendors.`
-              : `Deactivating ${statusConfirm.category.name} hides it from new vendor selections. Vendors already assigned to it stay associated with this category.`
+              ? `${statusConfirm.category.name} will be available when adding or editing suppliers.`
+              : `Deactivating ${statusConfirm.category.name} hides it from new supplier selections. Suppliers already assigned to it stay associated with this category.`
           }
           confirmLabel={statusConfirm.isActive ? 'Activate' : 'Deactivate'}
           pending={pending}

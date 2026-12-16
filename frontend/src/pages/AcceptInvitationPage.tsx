@@ -97,7 +97,7 @@ export function AcceptInvitationPage() {
         <img src="/shelfmerch.png" alt="ShelfMerch" width="146" className="mix-blend-multiply" />
         <h1 className="mt-3 text-3xl font-semibold tracking-tight">Welcome</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          Create a password to access the ShelfMerch Vendor Directory.
+          Create a password to access the ShelfMerch Supplier Directory.
         </p>
         <section className="mt-8 rounded-xl border border-border bg-white p-6 shadow-sm sm:p-8">
           {loading ? <p className="text-sm text-muted-foreground">Checking invitation</p> : null}

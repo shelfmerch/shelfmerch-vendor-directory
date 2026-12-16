@@ -24,6 +24,7 @@ const pageSize = 20
 const objectId = /^[a-f\d]{24}$/i
 
 const sorts = {
+  contact: { label: 'Contact person first', sortBy: 'contactPersonFirst', sortOrder: 'desc' },
   recent: { label: 'Recently added', sortBy: 'createdAt', sortOrder: 'desc' },
   updated: { label: 'Recently updated', sortBy: 'updatedAt', sortOrder: 'desc' },
   company: { label: 'Company name', sortBy: 'companyName', sortOrder: 'asc' },
@@ -46,7 +47,7 @@ type NoticeState = {
 }
 
 const readSort = (value: string | null): SortKey =>
-  value && value in sorts ? (value as SortKey) : 'recent'
+  value && value in sorts ? (value as SortKey) : 'contact'
 
 const readQuery = (params: URLSearchParams): VendorListQuery => {
   const page = Number(params.get('page') ?? '1')
@@ -70,7 +71,7 @@ const readQuery = (params: URLSearchParams): VendorListQuery => {
   }
 }
 
-const place = (city: string | null, country: string | null) => [city, country].filter(Boolean).join(', ')
+const place = (...parts: Array<string | null | undefined>) => parts.filter(Boolean).join(', ')
 
 const emptyDraft = (): VendorFilterDraft => ({
   categoryId: [],
@@ -350,14 +351,14 @@ export function VendorsPage() {
 
     try {
       await updateVendorStatus(details.vendor.id, next)
-      notify(next === 'active' ? 'Vendor activated' : 'Vendor deactivated')
+      notify(next === 'active' ? 'Supplier activated' : 'Supplier deactivated')
       setBanner(null)
       setConfirmStatus(false)
       reload()
       details.reload()
     } catch (caught) {
       setStatusError(
-        caught instanceof ApiError ? caught.message : 'Unable to update the vendor status.',
+        caught instanceof ApiError ? caught.message : 'Unable to update the supplier status.',
       )
       setConfirmStatus(false)
     } finally {
@@ -376,9 +377,9 @@ export function VendorsPage() {
       <header className="page-heading vendors-heading">
         <div>
           <div className="vendors-title">
-            <h1>Vendors</h1>
+            <h1>Suppliers</h1>
             {pagination ? (
-              <span className="vendor-count-pill" aria-label={`${pagination.total} matching vendors`}>
+              <span className="vendor-count-pill" aria-label={`${pagination.total} matching suppliers`}>
                 {pagination.total}
               </span>
             ) : null}
@@ -389,9 +390,9 @@ export function VendorsPage() {
         </div>
         {isAdmin ? (
           <Button type="button" className="vendors-add h-9 rounded-md px-3" asChild>
-            <Link to="/vendors/new" aria-label="Add Vendor" title="Add Vendor">
+            <Link to="/vendors/new" aria-label="Add Supplier" title="Add Supplier">
               <Plus />
-              <span className="vendors-add-label">Add Vendor</span>
+              <span className="vendors-add-label">Add Supplier</span>
             </Link>
           </Button>
         ) : null}
@@ -402,7 +403,7 @@ export function VendorsPage() {
           <p>
             {notice}.
             {duplicates.length > 0
-              ? ' Possible duplicate vendors were found. The record was still saved.'
+              ? ' Possible duplicate suppliers were found. The record was still saved.'
               : ''}
           </p>
           {duplicates.length > 0 ? (
@@ -437,10 +438,10 @@ export function VendorsPage() {
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder={
                 narrow
-                  ? 'Search vendors...'
-                  : 'Search vendors, categories, contacts, or locations'
+                  ? 'Search suppliers...'
+                  : 'Search suppliers, categories, contacts, or locations'
               }
-              aria-label="Search vendors"
+              aria-label="Search suppliers"
               maxLength={100}
             />
           </label>
@@ -463,16 +464,17 @@ export function VendorsPage() {
           />
           </div>
           <DirectorySelect
-            label="Sort vendors"
+            label="Sort suppliers"
             className="vendor-sort min-w-36 shrink-0"
             value={readSort(params.get('sort'))}
             options={{
+              contact: sorts.contact.label,
               recent: sorts.recent.label,
               updated: sorts.updated.label,
               company: sorts.company.label,
               country: sorts.country.label,
             }}
-            onChange={(sort) => update({ sort: sort === 'recent' ? null : sort })}
+            onChange={(sort) => update({ sort: sort === 'contact' ? null : sort })}
           />
         </div>
         {filterCount > 0 ? (
@@ -568,22 +570,22 @@ export function VendorsPage() {
           <div className="empty">
             {activeFilters ? (
               <>
-                <p>No matching vendors found</p>
+                <p>No matching suppliers found</p>
                 <Button type="button" variant="outline" onClick={clearFilters}>
                   Clear Filters
                 </Button>
               </>
             ) : (
               <>
-                <p>No vendors yet</p>
+                <p>No suppliers yet</p>
                 {isAdmin ? (
                   <p className="max-w-sm text-center font-normal">
-                    Add your first vendor to start building your supplier directory.
+                    Add your first supplier to start building your supplier directory.
                   </p>
                 ) : null}
                 {isAdmin ? (
                   <Button type="button" className="h-9 rounded-md px-3" asChild>
-                    <Link to="/vendors/new">Add Vendor</Link>
+                    <Link to="/vendors/new">Add Supplier</Link>
                   </Button>
                 ) : null}
               </>
@@ -595,10 +597,10 @@ export function VendorsPage() {
             <table className="w-full min-w-[960px] text-sm">
               <thead>
                 <tr>
-                  <th>Vendor / Company Name</th>
+                  <th>Supplier / Company Name</th>
                   <th>Contact Person</th>
                   <th>Product Categories</th>
-                  <th>Country / City</th>
+                  <th>Location</th>
                   <th>Mobile Number</th>
                   <th>MOQ</th>
                   <th>Status</th>
@@ -612,7 +614,7 @@ export function VendorsPage() {
                     className="cursor-pointer"
                     onClick={() => update({ vendor: vendor.id }, false)}
                   >
-                    <td data-label="Vendor" className="font-medium">
+                    <td data-label="Supplier" className="font-medium">
                       {vendor.companyName}
                     </td>
                     <td data-label="Contact">{vendor.contactPerson || '—'}</td>
@@ -623,7 +625,7 @@ export function VendorsPage() {
                         ))}
                       </span>
                     </td>
-                    <td data-label="Location">{place(vendor.city, vendor.country) || '—'}</td>
+                    <td data-label="Location">{place(vendor.city, vendor.state, vendor.country) || '—'}</td>
                     <td data-label="Mobile">{vendor.mobileNumber || '—'}</td>
                     <td data-label="MOQ">{vendor.moq || '—'}</td>
                     <td data-label="Status">
@@ -662,7 +664,7 @@ export function VendorsPage() {
           <ul className="vendor-cards">
             {rows.map((vendor) => {
               const links = contactLinks(vendor.mobileNumber)
-              const location = place(vendor.city, vendor.country)
+              const location = place(vendor.city, vendor.state, vendor.country)
               return (
                 <li key={vendor.id}>
                   <article className="vendor-card">
@@ -731,8 +733,8 @@ export function VendorsPage() {
           <footer className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm">
             <p className="text-neutral-500">
               {pagination.total === 0
-                ? '0 vendors'
-                : `${from}–${to} of ${pagination.total} vendor${pagination.total === 1 ? '' : 's'}`}
+                ? '0 suppliers'
+                : `${from}–${to} of ${pagination.total} supplier${pagination.total === 1 ? '' : 's'}`}
             </p>
             <div className="flex items-center gap-4">
               <button
@@ -761,7 +763,7 @@ export function VendorsPage() {
         <VendorDetailsPanel
           vendor={details.vendor}
           loading={details.loading}
-          error={objectId.test(selectedId) ? details.error : 'Vendor id is invalid'}
+          error={objectId.test(selectedId) ? details.error : 'Supplier id is invalid'}
           isAdmin={isAdmin}
           onClose={() => update({ vendor: null }, false)}
           onStatus={() => setConfirmStatus(true)}
@@ -770,11 +772,11 @@ export function VendorsPage() {
 
       {confirmStatus && details.vendor ? (
         <ConfirmDialog
-          title={details.vendor.status === 'active' ? 'Deactivate vendor' : 'Activate vendor'}
+          title={details.vendor.status === 'active' ? 'Deactivate supplier' : 'Activate supplier'}
           body={
             details.vendor.status === 'active'
-              ? 'Deactivation keeps this vendor, including contacts, categories, and history. It can be activated again later.'
-              : 'This vendor will be marked active and remain available to every employee.'
+              ? 'Deactivation keeps this supplier, including contacts, categories, and history. It can be activated again later.'
+              : 'This supplier will be marked active and remain available to every employee.'
           }
           confirmLabel={details.vendor.status === 'active' ? 'Deactivate' : 'Activate'}
           pending={pending}
