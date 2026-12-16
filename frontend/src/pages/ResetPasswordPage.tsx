@@ -1,7 +1,7 @@
 import { notify } from '@/lib/feedback'
 import { isPasswordLongEnough, maxPasswordLength, passwordPolicyMessage } from '@/lib/password-policy'
 import { useState, type FormEvent } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, LockKeyhole } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/services/api'
@@ -72,6 +72,7 @@ export function ResetPasswordPage() {
           {passwordPolicyMessage}
         </p>
         <div className="login-field">
+          <LockKeyhole size={19} aria-hidden="true" />
           <input
             id="reset-password"
             name="password"
@@ -96,6 +97,7 @@ export function ResetPasswordPage() {
           </button>
         </div>
         <div className="login-field mt-5">
+          <LockKeyhole size={19} aria-hidden="true" />
           <input
             id="reset-confirm"
             name="confirmPassword"

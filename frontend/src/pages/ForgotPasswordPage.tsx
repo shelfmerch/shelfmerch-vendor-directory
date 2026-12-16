@@ -1,3 +1,4 @@
+import { Mail } from 'lucide-react'
 import { AuthLayout } from '@/components/AuthLayout'
 import { notify } from '@/lib/feedback'
 import { useState, type FormEvent } from 'react'
@@ -36,6 +37,7 @@ export function ForgotPasswordPage() {
       </p>
       <form onSubmit={onSubmit}>
         <div className="login-field">
+          <Mail size={19} aria-hidden="true" />
           <input
             id="reset-email"
             name="email"

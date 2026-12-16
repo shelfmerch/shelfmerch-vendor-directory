@@ -2,7 +2,7 @@ import { notify } from '@/lib/feedback'
 import { isPasswordLongEnough, maxPasswordLength, passwordPolicyMessage } from '@/lib/password-policy'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AuthLayout } from '@/components/AuthLayout'
-import { Eye, EyeOff, LoaderCircle } from 'lucide-react'
+import { Eye, EyeOff, LockKeyhole, LoaderCircle } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/services/api'
@@ -126,6 +126,7 @@ function InvitationForm({ token }: { token: string }) {
       </div>
       <form onSubmit={onSubmit} noValidate>
         <div className="login-field">
+          <LockKeyhole size={19} aria-hidden="true" />
           <input
             id="new-password"
             name="password"
@@ -150,6 +151,7 @@ function InvitationForm({ token }: { token: string }) {
           </button>
         </div>
         <div className="login-field mt-5">
+          <LockKeyhole size={19} aria-hidden="true" />
           <input
             id="confirm-password"
             name="confirmPassword"

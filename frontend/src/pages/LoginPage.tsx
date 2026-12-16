@@ -1,6 +1,6 @@
 import { notify } from '@/lib/feedback'
 import { useEffect, useState, type FormEvent } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { SessionScreen } from '@/components/SessionScreen'
 import { Button } from '@/components/ui/button'
@@ -204,7 +204,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Welcome back 👋">
+    <AuthLayout title="Welcome back" subtitle="Sign in to your Supplier Directory.">
       {notice && (
         <p role="status" className="mb-5 text-sm">
           {notice}
@@ -212,6 +212,7 @@ export function LoginPage() {
       )}
       <form onSubmit={onSubmit} noValidate>
         <div className="login-field">
+          <Mail size={19} aria-hidden="true" />
           <input
             id="email"
             name="email"
@@ -226,6 +227,7 @@ export function LoginPage() {
           <label htmlFor="email">Work email</label>
         </div>
         <div className="login-field mt-5">
+          <LockKeyhole size={19} aria-hidden="true" />
           <input
             id="password"
             name="password"
