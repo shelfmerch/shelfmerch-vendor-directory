@@ -15,7 +15,7 @@ import {
 } from '@/services/categories'
 import type { CategoryBrowse, CategoryStatusFilter } from '@/types/category'
 import { Dialog, DropdownMenu } from 'radix-ui'
-import { MoreHorizontal, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
+import { MoreHorizontal, Plus, Search, SlidersHorizontal, Tags, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 
@@ -134,6 +134,7 @@ export function CategoriesPage() {
 
   const filtered = Boolean(search.trim()) || (isAdmin && status !== 'all')
   const columns = isAdmin ? 4 : 2
+  const directoryEmpty = seen && !loading && !error && items.length === 0 && !filtered
 
   return (
     <section className="categories-page">
@@ -141,7 +142,7 @@ export function CategoriesPage() {
         <div>
           <div className="categories-title">
             <h1>Categories</h1>
-            {seen ? (
+            {seen && !directoryEmpty ? (
               <span className="vendor-count-pill" aria-label={`${items.length} matching categories`}>
                 {items.length}
               </span>
@@ -166,30 +167,32 @@ export function CategoriesPage() {
       </header>
 
       <div className="panel categories-panel">
-        <div className="vendor-toolbar">
-          <div className="vendor-search-row">
-            <label className="vendor-search">
-              <Search size={16} />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={narrow ? 'Search categories...' : 'Search categories'}
-                aria-label="Search categories"
-                maxLength={80}
+        {!directoryEmpty ? (
+          <div className="vendor-toolbar">
+            <div className="vendor-search-row">
+              <label className="vendor-search">
+                <Search size={16} />
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder={narrow ? 'Search categories...' : 'Search categories'}
+                  aria-label="Search categories"
+                  maxLength={80}
+                />
+              </label>
+              {isAdmin && narrow ? <CategoryStatusSheet status={status} onChange={setStatus} /> : null}
+            </div>
+            {isAdmin ? (
+              <DirectorySelect
+                label="Filter categories by status"
+                className="category-status min-w-36 shrink-0"
+                value={status}
+                options={{ all: 'All', active: 'Active', inactive: 'Inactive' }}
+                onChange={setStatus}
               />
-            </label>
-            {isAdmin && narrow ? <CategoryStatusSheet status={status} onChange={setStatus} /> : null}
+            ) : null}
           </div>
-          {isAdmin ? (
-            <DirectorySelect
-              label="Filter categories by status"
-              className="category-status min-w-36 shrink-0"
-              value={status}
-              options={{ all: 'All', active: 'Active', inactive: 'Inactive' }}
-              onChange={setStatus}
-            />
-          ) : null}
-        </div>
+        ) : null}
 
         {error ? (
           <p role="alert" className="px-4 py-3 text-sm text-destructive">
@@ -197,101 +200,112 @@ export function CategoriesPage() {
           </p>
         ) : null}
 
-        <div className="category-table overflow-x-auto">
-          <table className={`w-full text-sm ${isAdmin ? 'min-w-[640px]' : 'min-w-[28rem]'}`}>
-            <thead>
-              <tr>
-                <th>Category name</th>
-                <th>Suppliers</th>
-                {isAdmin ? <th>Status</th> : null}
-                {isAdmin ? <th>Actions</th> : null}
-              </tr>
-            </thead>
-            <tbody>
+        {directoryEmpty ? (
+          <div className="empty">
+            <Tags aria-hidden="true" />
+            <p>No categories yet</p>
+          </div>
+        ) : (
+          <>
+            <div className="category-table overflow-x-auto">
+              <table className={`w-full text-sm ${isAdmin ? 'min-w-[640px]' : 'min-w-[28rem]'}`}>
+                <thead>
+                  <tr>
+                    <th>Category name</th>
+                    <th>Suppliers</th>
+                    {isAdmin ? <th>Status</th> : null}
+                    {isAdmin ? <th>Actions</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading && items.length === 0 ? (
+                    <tr>
+                      <td className="text-neutral-500" colSpan={columns}>
+                        Loading categories
+                      </td>
+                    </tr>
+                  ) : null}
+                  {!loading && !error && items.length === 0 ? (
+                    <tr>
+                      <td className="text-neutral-500" colSpan={columns}>
+                        {filtered ? 'No matching categories found' : 'No categories yet'}
+                      </td>
+                    </tr>
+                  ) : null}
+                  {items.map((category) => (
+                    <tr key={category.id}>
+                      <td data-label="Category" className="font-medium">
+                        <Link className="category-link" to={`/vendors?categoryId=${category.id}`}>
+                          {category.name}
+                        </Link>
+                      </td>
+                      <td data-label="Suppliers">
+                        <Link
+                          className="category-count"
+                          to={`/vendors?categoryId=${category.id}`}
+                          aria-label={`${category.vendorCount} ${category.vendorCount === 1 ? 'supplier' : 'suppliers'} in ${category.name}`}
+                        >
+                          {category.vendorCount}
+                        </Link>
+                      </td>
+                      {isAdmin ? (
+                        <td data-label="Status">
+                          <span className="state" data-status={category.isActive ? 'active' : 'inactive'}>
+                            {category.isActive ? 'Active' : 'Inactive'}
+                          </span>
+                        </td>
+                      ) : null}
+                      {isAdmin ? (
+                        <td data-label="Actions">
+                          <div className="category-table-actions">
+                            <CategoryActions
+                              category={category}
+                              onRename={() => setNameDialog({ mode: 'edit', category })}
+                              onStatus={() =>
+                                setStatusConfirm({ category, isActive: !category.isActive })
+                              }
+                            />
+                          </div>
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="category-cards">
               {loading && items.length === 0 ? (
-                <tr>
-                  <td className="text-neutral-500" colSpan={columns}>
-                    Loading categories
-                  </td>
-                </tr>
+                <li className="text-sm text-neutral-500">Loading categories</li>
               ) : null}
               {!loading && !error && items.length === 0 ? (
-                <tr>
-                  <td className="text-neutral-500" colSpan={columns}>
-                    {filtered ? 'No matching categories found' : 'No categories yet'}
-                  </td>
-                </tr>
+                <li className="text-sm text-neutral-500">
+                  {filtered ? 'No matching categories found' : 'No categories yet'}
+                </li>
               ) : null}
               {items.map((category) => (
-                <tr key={category.id}>
-                  <td data-label="Category" className="font-medium">
-                    <Link className="category-link" to={`/vendors?categoryId=${category.id}`}>
-                      {category.name}
-                    </Link>
-                  </td>
-                  <td data-label="Suppliers">
-                    <Link
-                      className="category-count"
-                      to={`/vendors?categoryId=${category.id}`}
-                      aria-label={`${category.vendorCount} ${category.vendorCount === 1 ? 'supplier' : 'suppliers'} in ${category.name}`}
-                    >
-                      {category.vendorCount}
-                    </Link>
-                  </td>
+                <li key={category.id} className="category-card">
+                  <CategoryTile name={category.name} to={`/vendors?categoryId=${category.id}`} arrow={false}>
+                    <span className="category-tile-meta">
+                      {category.vendorCount} {category.vendorCount === 1 ? 'supplier' : 'suppliers'}
+                    </span>
+                    <span className="state" data-status={category.isActive ? 'active' : 'inactive'}>
+                      {category.isActive ? 'Active' : 'Inactive'}
+                    </span>
+                  </CategoryTile>
                   {isAdmin ? (
-                    <td data-label="Status">
-                      <span className="state" data-status={category.isActive ? 'active' : 'inactive'}>
-                        {category.isActive ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
+                    <div className="category-card-actions" onClick={(event) => event.stopPropagation()}>
+                      <CategoryActions
+                        category={category}
+                        onRename={() => setNameDialog({ mode: 'edit', category })}
+                        onStatus={() => setStatusConfirm({ category, isActive: !category.isActive })}
+                      />
+                    </div>
                   ) : null}
-                  {isAdmin ? (
-                    <td data-label="Actions">
-                      <div className="category-table-actions">
-                        <CategoryActions
-                          category={category}
-                          onRename={() => setNameDialog({ mode: 'edit', category })}
-                          onStatus={() =>
-                            setStatusConfirm({ category, isActive: !category.isActive })
-                          }
-                        />
-                      </div>
-                    </td>
-                  ) : null}
-                </tr>
+                </li>
               ))}
-            </tbody>
-          </table>
-        </div>
-        <ul className="category-cards">
-          {loading && items.length === 0 ? <li className="text-sm text-neutral-500">Loading categories</li> : null}
-          {!loading && !error && items.length === 0 ? (
-            <li className="text-sm text-neutral-500">
-              {filtered ? 'No matching categories found' : 'No categories yet'}
-            </li>
-          ) : null}
-          {items.map((category) => (
-            <li key={category.id} className="category-card">
-              <CategoryTile name={category.name} to={`/vendors?categoryId=${category.id}`} arrow={false}>
-                <span className="category-tile-meta">
-                  {category.vendorCount} {category.vendorCount === 1 ? 'supplier' : 'suppliers'}
-                </span>
-                <span className="state" data-status={category.isActive ? 'active' : 'inactive'}>
-                  {category.isActive ? 'Active' : 'Inactive'}
-                </span>
-              </CategoryTile>
-              {isAdmin ? (
-                <div className="category-card-actions" onClick={(event) => event.stopPropagation()}>
-                  <CategoryActions
-                    category={category}
-                    onRename={() => setNameDialog({ mode: 'edit', category })}
-                    onStatus={() => setStatusConfirm({ category, isActive: !category.isActive })}
-                  />
-                </div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+            </ul>
+          </>
+        )}
       </div>
 
       {isAdmin && nameDialog ? (

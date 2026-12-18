@@ -16,7 +16,7 @@ import { contactLinks } from '@/lib/phone'
 import { ApiError } from '@/services/api'
 import { updateVendorStatus } from '@/services/vendors'
 import type { DuplicateWarning, VendorListQuery, VendorSortBy, VendorSortOrder, VendorStatus } from '@/types/vendor'
-import { ChevronRight, MapPin, MessageCircle, Phone, Plus, Search, X } from 'lucide-react'
+import { ChevronRight, MapPin, MessageCircle, Phone, Plus, Search, Store, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
@@ -371,6 +371,7 @@ export function VendorsPage() {
   const from = pagination && pagination.total > 0 ? (page - 1) * pagination.limit + 1 : 0
   const to = pagination ? Math.min(page * pagination.limit, pagination.total) : 0
   const rows = vendors?.data ?? []
+  const directoryEmpty = !loading && !error && rows.length === 0 && !activeFilters
 
   return (
     <section className="vendors-page">
@@ -429,119 +430,123 @@ export function VendorsPage() {
       ) : null}
 
       <div className="panel vendors-panel">
-        <div className="vendor-toolbar">
-          <div className="vendor-search-row">
-          <label className="vendor-search">
-            <Search size={16} />
-            <input
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder={
-                narrow
-                  ? 'Search suppliers...'
-                  : 'Search suppliers, categories, contacts, or locations'
-              }
-              aria-label="Search suppliers"
-              maxLength={100}
-            />
-          </label>
-          <VendorFilterMenu
-            open={menuOpen}
-            count={filterCount}
-            draft={visibleDraft}
-            categoryOptions={categoryOptions}
-            countries={filters.options?.countries ?? []}
-            states={filters.options?.states ?? []}
-            cities={filters.options?.cities ?? []}
-            loading={filters.loading && !filters.options}
-            onOpenChange={(open) => {
-              if (open) setDraft(draftFromQuery(listQuery))
-              setMenuOpen(open)
-            }}
-            onChange={setDraft}
-            onApply={applyFilters}
-            onClear={clearMenuFilters}
-          />
-          </div>
-          <DirectorySelect
-            label="Sort suppliers"
-            className="vendor-sort min-w-36 shrink-0"
-            value={readSort(params.get('sort'))}
-            options={{
-              contact: sorts.contact.label,
-              recent: sorts.recent.label,
-              updated: sorts.updated.label,
-              company: sorts.company.label,
-              country: sorts.country.label,
-            }}
-            onChange={(sort) => update({ sort: sort === 'contact' ? null : sort })}
-          />
-        </div>
-        {filterCount > 0 ? (
-          <div className="vendor-chips">
-            {(listQuery.categoryId ?? []).map((id) => {
-              const name = categoryNames.get(id) ?? 'Category'
-              const tone = categoryTone(id, name)
+        {!directoryEmpty ? (
+          <>
+            <div className="vendor-toolbar">
+              <div className="vendor-search-row">
+                <label className="vendor-search">
+                  <Search size={16} />
+                  <input
+                    value={searchInput}
+                    onChange={(event) => setSearchInput(event.target.value)}
+                    placeholder={
+                      narrow
+                        ? 'Search suppliers...'
+                        : 'Search suppliers, categories, contacts, or locations'
+                    }
+                    aria-label="Search suppliers"
+                    maxLength={100}
+                  />
+                </label>
+                <VendorFilterMenu
+                  open={menuOpen}
+                  count={filterCount}
+                  draft={visibleDraft}
+                  categoryOptions={categoryOptions}
+                  countries={filters.options?.countries ?? []}
+                  states={filters.options?.states ?? []}
+                  cities={filters.options?.cities ?? []}
+                  loading={filters.loading && !filters.options}
+                  onOpenChange={(open) => {
+                    if (open) setDraft(draftFromQuery(listQuery))
+                    setMenuOpen(open)
+                  }}
+                  onChange={setDraft}
+                  onApply={applyFilters}
+                  onClear={clearMenuFilters}
+                />
+              </div>
+              <DirectorySelect
+                label="Sort suppliers"
+                className="vendor-sort min-w-36 shrink-0"
+                value={readSort(params.get('sort'))}
+                options={{
+                  contact: sorts.contact.label,
+                  recent: sorts.recent.label,
+                  updated: sorts.updated.label,
+                  company: sorts.company.label,
+                  country: sorts.country.label,
+                }}
+                onChange={(sort) => update({ sort: sort === 'contact' ? null : sort })}
+              />
+            </div>
+            {filterCount > 0 ? (
+              <div className="vendor-chips">
+                {(listQuery.categoryId ?? []).map((id) => {
+                  const name = categoryNames.get(id) ?? 'Category'
+                  const tone = categoryTone(id, name)
 
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  className="vendor-chip category-filter-chip"
-                  style={{ backgroundColor: tone.background, color: tone.text }}
-                  aria-label={`Remove ${name} filter`}
-                  onClick={() => removeCategory(id)}
-                >
-                  <span>{name}</span>
-                  <X size={14} className="shrink-0" />
-                </button>
-              )
-            })}
-            {listQuery.country ? (
-              <button
-                type="button"
-                className="vendor-chip"
-                aria-label={`Remove country ${listQuery.country}`}
-                onClick={() => update({ country: null, state: null, city: null })}
-              >
-                <span>{listQuery.country}</span>
-                <X size={14} className="shrink-0" />
-              </button>
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className="vendor-chip category-filter-chip"
+                      style={{ backgroundColor: tone.background, color: tone.text }}
+                      aria-label={`Remove ${name} filter`}
+                      onClick={() => removeCategory(id)}
+                    >
+                      <span>{name}</span>
+                      <X size={14} className="shrink-0" />
+                    </button>
+                  )
+                })}
+                {listQuery.country ? (
+                  <button
+                    type="button"
+                    className="vendor-chip"
+                    aria-label={`Remove country ${listQuery.country}`}
+                    onClick={() => update({ country: null, state: null, city: null })}
+                  >
+                    <span>{listQuery.country}</span>
+                    <X size={14} className="shrink-0" />
+                  </button>
+                ) : null}
+                {listQuery.state ? (
+                  <button
+                    type="button"
+                    className="vendor-chip"
+                    aria-label={`Remove state ${listQuery.state}`}
+                    onClick={() => update({ state: null, city: null })}
+                  >
+                    <span>{listQuery.state}</span>
+                    <X size={14} className="shrink-0" />
+                  </button>
+                ) : null}
+                {listQuery.city ? (
+                  <button
+                    type="button"
+                    className="vendor-chip"
+                    aria-label={`Remove city ${listQuery.city}`}
+                    onClick={() => update({ city: null })}
+                  >
+                    <span>{listQuery.city}</span>
+                    <X size={14} className="shrink-0" />
+                  </button>
+                ) : null}
+                {listQuery.status ? (
+                  <button
+                    type="button"
+                    className="vendor-chip"
+                    aria-label={`Remove ${listQuery.status} status filter`}
+                    onClick={() => update({ status: null })}
+                  >
+                    <span className="capitalize">{listQuery.status}</span>
+                    <X size={14} className="shrink-0" />
+                  </button>
+                ) : null}
+              </div>
             ) : null}
-            {listQuery.state ? (
-              <button
-                type="button"
-                className="vendor-chip"
-                aria-label={`Remove state ${listQuery.state}`}
-                onClick={() => update({ state: null, city: null })}
-              >
-                <span>{listQuery.state}</span>
-                <X size={14} className="shrink-0" />
-              </button>
-            ) : null}
-            {listQuery.city ? (
-              <button
-                type="button"
-                className="vendor-chip"
-                aria-label={`Remove city ${listQuery.city}`}
-                onClick={() => update({ city: null })}
-              >
-                <span>{listQuery.city}</span>
-                <X size={14} className="shrink-0" />
-              </button>
-            ) : null}
-            {listQuery.status ? (
-              <button
-                type="button"
-                className="vendor-chip"
-                aria-label={`Remove ${listQuery.status} status filter`}
-                onClick={() => update({ status: null })}
-              >
-                <span className="capitalize">{listQuery.status}</span>
-                <X size={14} className="shrink-0" />
-              </button>
-            ) : null}
-          </div>
+          </>
         ) : null}
         {filters.error ? <p className="px-4 pb-3 text-sm text-destructive">{filters.error}</p> : null}
         {statusError ? (
@@ -577,17 +582,8 @@ export function VendorsPage() {
               </>
             ) : (
               <>
+                <Store aria-hidden="true" />
                 <p>No suppliers yet</p>
-                {isAdmin ? (
-                  <p className="max-w-sm text-center font-normal">
-                    Add your first supplier to start building your supplier directory.
-                  </p>
-                ) : null}
-                {isAdmin ? (
-                  <Button type="button" className="h-9 rounded-md px-3" asChild>
-                    <Link to="/vendors/new">Add Supplier</Link>
-                  </Button>
-                ) : null}
               </>
             )}
           </div>
@@ -729,7 +725,7 @@ export function VendorsPage() {
           </>
         )}
 
-        {pagination && !error ? (
+        {pagination && !error && !directoryEmpty ? (
           <footer className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm">
             <p className="text-neutral-500">
               {pagination.total === 0

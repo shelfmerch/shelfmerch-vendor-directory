@@ -525,6 +525,10 @@
   font-weight: 500;
   color: #747474;
 }
+.vendors-panel > .empty,
+.categories-panel > .empty {
+  min-height: 28rem;
+}
 .empty svg {
   width: 2.4em;
   height: 2.4em;
@@ -1288,6 +1292,10 @@ textarea.directory-control {
     background: transparent;
     box-shadow: none;
     overflow: visible;
+  }
+  .vendors-panel > .empty,
+  .categories-panel > .empty {
+    min-height: 18rem;
   }
   .vendors-panel .vendor-toolbar {
     display: grid;
