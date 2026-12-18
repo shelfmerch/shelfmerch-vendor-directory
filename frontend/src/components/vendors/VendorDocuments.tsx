@@ -124,7 +124,6 @@ export function VendorDocuments({ vendorId }: { vendorId: string }) {
         <PreviewDialog
           document={preview}
           onClose={() => setPreview(null)}
-          onDownload={() => undefined}
           downloadSlot={
             <DownloadProgressButton
               documentId={preview.id}
