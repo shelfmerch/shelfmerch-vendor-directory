@@ -28,6 +28,7 @@ export type Vendor = {
   address: string | null
   categories: VendorCategory[]
   productsOffered: string | null
+  additionalNote: string | null
   productLink: string | null
   moq: string | null
   bankDetails?: string | null
@@ -107,6 +108,7 @@ export type VendorWrite = {
   city?: string | null
   address?: string | null
   productsOffered?: string | null
+  additionalNote?: string | null
   productLink?: string | null
   categoryIds?: string[]
   moq?: string | null

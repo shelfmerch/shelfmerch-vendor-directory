@@ -106,6 +106,7 @@ const vendorFields = {
   city: clearableText(100).optional(),
   address: clearableText(500).optional(),
   productsOffered: clearableText(2000).optional(),
+  additionalNote: clearableText(2000).optional(),
   productLink: z.union([safeUrl(2048), z.literal(''), z.null()]).optional(),
   categoryIds,
   moq: clearableText(200).optional(),

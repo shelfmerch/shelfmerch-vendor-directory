@@ -12,6 +12,7 @@ import {
   applyServerFieldErrors,
   createVendorPayload,
   emptyVendorForm,
+  parseBankDetails,
   updateVendorPayload,
   validateVendorForm,
   valuesFromVendor,
@@ -20,8 +21,17 @@ import {
 import { ApiError } from '@/services/api'
 import { createVendor, revealBankDetails, updateVendor } from '@/services/vendors'
 import type { DuplicateWarning, Vendor, VendorCategory } from '@/types/vendor'
-import { Building2, ChevronDown, CircleDot, FileText, Landmark, MapPin, Package, UserRound, type LucideIcon } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  Building2,
+  FileText,
+  Landmark,
+  MapPin,
+  Package,
+  StickyNote,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 type Props = {
@@ -43,7 +53,6 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
   const [baseline, setBaseline] = useState(() => JSON.stringify(values))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
-  const [bankOpen, setBankOpen] = useState(() => vendor?.bankDetailsState === 'locked')
   const [bankSource, setBankSource] = useState<string | null>(null)
   const [bankLoading, setBankLoading] = useState(false)
   const [documents, setDocuments] = useState<QueuedDocument[]>([])
@@ -61,6 +70,61 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
     window.addEventListener('beforeunload', onLeave)
     return () => window.removeEventListener('beforeunload', onLeave)
   }, [dirty, pending])
+  useEffect(() => {
+    if (!isAdmin || !vendor || vendor.bankDetailsState !== 'available' || bankSource !== null) {
+      return
+    }
+
+    const vendorId = vendor.id
+    let cancelled = false
+    setBankLoading(true)
+
+    void revealBankDetails(vendorId)
+      .then((body) => {
+        if (cancelled) return
+        const text = body.data.bankDetails ?? ''
+        const bank = parseBankDetails(text)
+        setBankSource(text)
+        setBaseline((current) => {
+          const previous = JSON.parse(current) as VendorFormValues
+          const alreadyLoaded =
+            previous.accountHolderName ||
+            previous.bankName ||
+            previous.accountNumber ||
+            previous.confirmAccountNumber ||
+            previous.ifscCode
+          return alreadyLoaded
+            ? current
+            : JSON.stringify({
+                ...previous,
+                accountHolderName: bank.accountHolderName,
+                bankName: bank.bankName,
+                accountNumber: bank.accountNumber,
+                confirmAccountNumber: bank.confirmAccountNumber,
+                ifscCode: bank.ifscCode,
+              })
+        })
+        setValues((current) => ({
+          ...current,
+          accountHolderName: bank.accountHolderName,
+          bankName: bank.bankName,
+          accountNumber: bank.accountNumber,
+          confirmAccountNumber: bank.confirmAccountNumber,
+          ifscCode: bank.ifscCode,
+        }))
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return
+        notify(caught instanceof ApiError ? caught.message : 'Unable to load bank details.', 'error')
+      })
+      .finally(() => {
+        if (!cancelled) setBankLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [isAdmin, vendor?.id, vendor?.bankDetailsState, bankSource])
   const countries = useMemo(
     () =>
       values.country && !countryNames.includes(values.country)
@@ -359,67 +423,86 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
         </div>
       </section>
 
-      {isAdmin ? (
-        <Fold
-          icon={Landmark}
-          title="Bank Details"
-          open={bankOpen || Boolean(errors.bankDetails)}
-          onToggle={() => {
-            setBankOpen((open) => {
-              if (!open && vendor?.bankDetailsState === 'available' && bankSource === null) {
-                setBankLoading(true)
-                void revealBankDetails(vendor.id)
-                  .then((body) => {
-                    const text = body.data.bankDetails ?? ''
-                    setBankSource(text)
-                    setBaseline((current) => {
-                      const previous = JSON.parse(current) as VendorFormValues
-                      return previous.bankDetails ? current : JSON.stringify({ ...previous, bankDetails: text })
-                    })
-                    setValues((current) => ({ ...current, bankDetails: text }))
-                  })
-                  .catch((caught: unknown) => {
-                    notify(
-                      caught instanceof ApiError ? caught.message : 'Unable to load bank details.',
-                      'error',
-                    )
-                  })
-                  .finally(() => setBankLoading(false))
-              }
-
-              return !open
-            })
-          }}
-        >
-          <p className="mb-3 text-sm text-neutral-500">
-            Financial information is restricted to administrators.
-          </p>
-          {vendor?.bankDetailsState === 'locked' ? (
-            <p className="text-sm text-neutral-600">
-              Bank details are stored. Add the encryption key before viewing or changing them.
-            </p>
-          ) : (
-            <FloatingTextarea
-              id="vendor-bank"
-              label="Bank Details"
-              value={values.bankDetails}
-              onChange={(event) => setField('bankDetails', event.target.value)}
-              error={errors.bankDetails}
-              disabled={bankLoading}
-              aria-busy={bankLoading || undefined}
-            />
-          )}
-        </Fold>
-      ) : null}
-
       <section className="panel">
-        <SectionHeading icon={CircleDot}>Supplier status</SectionHeading>
-        <p className="px-5 py-4 text-sm text-neutral-600">
-          {mode === 'create'
-            ? 'New suppliers are saved as active. Status is not part of this form.'
-            : 'Status stays as it is. Activate or deactivate the supplier from its details panel.'}
-        </p>
+        <SectionHeading icon={StickyNote}>Additional note</SectionHeading>
+        <div className="grid gap-4 p-5">
+          <FloatingTextarea
+            id="vendor-additional-note"
+            label="Additional Note"
+            value={values.additionalNote}
+            onChange={(event) => setField('additionalNote', event.target.value)}
+            error={errors.additionalNote}
+          />
+        </div>
       </section>
+
+      {isAdmin ? (
+        <section className="panel">
+          <SectionHeading icon={Landmark}>Bank Details</SectionHeading>
+          <div className="grid gap-4 p-5 min-[801px]:grid-cols-2" aria-busy={bankLoading || undefined}>
+            <p className="text-sm text-neutral-500 min-[801px]:col-span-2">
+              Financial information is restricted to administrators.
+            </p>
+            {vendor?.bankDetailsState === 'locked' ? (
+              <p className="text-sm text-neutral-600 min-[801px]:col-span-2">
+                Bank details are stored. Add the encryption key before viewing or changing them.
+              </p>
+            ) : (
+              <>
+                <FloatingInput
+                  id="vendor-account-holder"
+                  label="Account Holder Name"
+                  value={values.accountHolderName}
+                  onChange={(event) => setField('accountHolderName', event.target.value)}
+                  error={errors.accountHolderName}
+                  disabled={bankLoading}
+                  autoComplete="name"
+                />
+                <FloatingInput
+                  id="vendor-bank-name"
+                  label="Bank Name"
+                  value={values.bankName}
+                  onChange={(event) => setField('bankName', event.target.value)}
+                  error={errors.bankName}
+                  disabled={bankLoading}
+                />
+                <FloatingInput
+                  id="vendor-account-number"
+                  label="Account Number"
+                  value={values.accountNumber}
+                  onChange={(event) => setField('accountNumber', event.target.value)}
+                  error={errors.accountNumber}
+                  disabled={bankLoading}
+                  inputMode="numeric"
+                  autoComplete="off"
+                />
+                <FloatingInput
+                  id="vendor-confirm-account-number"
+                  label="Confirm Account Number"
+                  value={values.confirmAccountNumber}
+                  onChange={(event) => setField('confirmAccountNumber', event.target.value)}
+                  error={errors.confirmAccountNumber}
+                  disabled={bankLoading}
+                  inputMode="numeric"
+                  autoComplete="off"
+                />
+                <FloatingInput
+                  id="vendor-ifsc-code"
+                  label="IFSC Code"
+                  value={values.ifscCode}
+                  onChange={(event) => setField('ifscCode', event.target.value.toUpperCase())}
+                  error={errors.ifscCode}
+                  disabled={bankLoading}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  maxLength={11}
+                  className="min-[801px]:col-span-2"
+                />
+              </>
+            )}
+          </div>
+        </section>
+      ) : null}
 
       <section className="panel">
         <SectionHeading icon={FileText}>Catalogs & Documents</SectionHeading>
@@ -479,34 +562,5 @@ function SectionHeading({ icon: Icon, children }: { icon: LucideIcon; children: 
         {children}
       </h2>
     </header>
-  )
-}
-
-function Fold({
-  icon: Icon,
-  title,
-  open,
-  onToggle,
-  children,
-}: {
-  icon: LucideIcon
-  title: string
-  open: boolean
-  onToggle: () => void
-  children: ReactNode
-}) {
-  return (
-    <section className="panel">
-      <header className="form-section-heading">
-        <button type="button" onClick={onToggle} aria-expanded={open}>
-          <h2>
-            <Icon aria-hidden="true" />
-            {title}
-          </h2>
-          <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : undefined} />
-        </button>
-      </header>
-      {open ? <div className="px-5 py-4">{children}</div> : null}
-    </section>
   )
 }

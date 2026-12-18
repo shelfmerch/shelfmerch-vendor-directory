@@ -1,11 +1,12 @@
 ﻿import { CategoryTile } from '@/components/categories/CategoryTile'
 import { CategoryChip } from '@/components/vendors/CategoryChip'
-import { ChevronRight, Store, Tags } from 'lucide-react'
-import { useMemo } from 'react'
-import { Link } from 'react-router'
+import { ChevronRight, Package, Search, Store, Tags, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { useAuth } from '@/hooks/useAuth'
 import { useCategories, useVendors } from '@/hooks/useVendors'
-import type { VendorListQuery } from '@/types/vendor'
+import { listVendors } from '@/services/vendors'
+import type { Vendor, VendorListQuery } from '@/types/vendor'
 
 export function DashboardPage() {
   const { employee } = useAuth()
@@ -31,7 +32,8 @@ export function DashboardPage() {
   return (
     <section>
       <header className="page-heading dashboard-heading">
-        <h1>Welcome back{firstName && `, ${firstName}`} 👋</h1>
+        <h1 className="dashboard-welcome">Welcome back{firstName && `, ${firstName}`} 👋</h1>
+        <DashboardSearch categories={list ?? []} />
       </header>
       <div className="dashboard">
         <div className="grid min-w-0 content-start gap-4">
@@ -170,5 +172,217 @@ export function DashboardPage() {
         </aside>
       </div>
     </section>
+  )
+}
+
+function DashboardSearch({ categories }: { categories: { id: string; name: string }[] }) {
+  const navigate = useNavigate()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [debounced, setDebounced] = useState('')
+  const [vendors, setVendors] = useState<Vendor[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 180)
+    return () => window.clearTimeout(timer)
+  }, [open])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(query.trim().slice(0, 100)), 250)
+    return () => window.clearTimeout(timer)
+  }, [query])
+
+  useEffect(() => {
+    if (!open || debounced.length === 0) {
+      setVendors([])
+      setLoading(false)
+      setError(null)
+      return
+    }
+
+    const controller = new AbortController()
+    setLoading(true)
+    setError(null)
+
+    void listVendors({ page: 1, limit: 6, search: debounced, sortBy: 'companyName', sortOrder: 'asc' }, controller.signal)
+      .then((body) => {
+        setVendors(body.data)
+        setLoading(false)
+      })
+      .catch((caught: unknown) => {
+        if (controller.signal.aborted) return
+        setVendors([])
+        setLoading(false)
+        setError(caught instanceof Error ? caught.message : 'Unable to search.')
+      })
+
+    return () => controller.abort()
+  }, [open, debounced])
+
+  const matchedCategories = useMemo(() => {
+    const needle = debounced.toLowerCase()
+    if (!needle) return []
+    return categories
+      .filter((category) => category.name.toLowerCase().includes(needle))
+      .slice(0, 5)
+  }, [categories, debounced])
+
+  const showResults = open && debounced.length > 0
+  const hasMatches = vendors.length > 0 || matchedCategories.length > 0
+
+  const close = () => {
+    setOpen(false)
+    setQuery('')
+    setDebounced('')
+    setVendors([])
+    setError(null)
+  }
+
+  const goToVendorsSearch = (value: string) => {
+    const next = value.trim().slice(0, 100)
+    if (!next) {
+      void navigate('/vendors')
+      return
+    }
+    void navigate(`/vendors?search=${encodeURIComponent(next)}`)
+  }
+
+  const submit = (event?: FormEvent) => {
+    event?.preventDefault()
+    goToVendorsSearch(query)
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      close()
+    }
+  }
+
+  return (
+    <div className="dashboard-search-wrap">
+      <form
+        className="dashboard-search"
+        data-open={open ? '' : undefined}
+        onSubmit={submit}
+        role="search"
+      >
+        <button
+          type="button"
+          aria-label="Search suppliers"
+          title="Search suppliers"
+          className="dashboard-search-icon"
+          tabIndex={open ? -1 : 0}
+          onClick={() => {
+            if (!open) setOpen(true)
+          }}
+        >
+          <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+        <input
+          ref={inputRef}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={onKeyDown}
+          onBlur={() => {
+            window.setTimeout(() => {
+              if (!document.activeElement?.closest('.dashboard-search-wrap')) {
+                if (!query.trim()) close()
+              }
+            }, 0)
+          }}
+          placeholder="Search suppliers, categories, products…"
+          aria-label="Search suppliers, categories, products"
+          aria-expanded={showResults}
+          aria-controls="dashboard-search-results"
+          aria-hidden={!open}
+          tabIndex={open ? 0 : -1}
+          maxLength={100}
+          readOnly={!open}
+          autoComplete="off"
+        />
+        <button
+          type="button"
+          aria-label="Close search"
+          className="dashboard-search-close"
+          tabIndex={open ? 0 : -1}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={close}
+        >
+          <X size={14} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      </form>
+
+      {showResults ? (
+        <div
+          id="dashboard-search-results"
+          className="dashboard-search-results"
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {loading ? <p className="dashboard-search-empty">Searching…</p> : null}
+          {!loading && error ? <p className="dashboard-search-empty">{error}</p> : null}
+          {!loading && !error && !hasMatches ? (
+            <p className="dashboard-search-empty">No matches for “{debounced}”</p>
+          ) : null}
+
+          {!loading && matchedCategories.length > 0 ? (
+            <div className="dashboard-search-group">
+              <p className="dashboard-search-label">Categories</p>
+              {matchedCategories.map((category) => (
+                <button
+                  key={category.id}
+                  type="button"
+                  className="dashboard-search-item"
+                  onClick={() => void navigate(`/vendors?categoryId=${category.id}`)}
+                >
+                  <Tags size={15} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate text-left">{category.name}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {!loading && vendors.length > 0 ? (
+            <div className="dashboard-search-group">
+              <p className="dashboard-search-label">Suppliers</p>
+              {vendors.map((vendor) => (
+                <button
+                  key={vendor.id}
+                  type="button"
+                  className="dashboard-search-item"
+                  onClick={() => void navigate(`/vendors?vendor=${vendor.id}`)}
+                >
+                  <Store size={15} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate text-left">
+                    <span className="block truncate font-medium">{vendor.companyName}</span>
+                    {vendor.productsOffered ? (
+                      <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-neutral-500">
+                        <Package size={12} aria-hidden="true" />
+                        {vendor.productsOffered}
+                      </span>
+                    ) : null}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {!loading && hasMatches ? (
+            <button
+              type="button"
+              className="dashboard-search-more"
+              onClick={() => goToVendorsSearch(debounced)}
+            >
+              View all results
+              <ChevronRight size={14} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   )
 }

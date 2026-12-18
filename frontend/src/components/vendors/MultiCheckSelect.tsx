@@ -1,5 +1,5 @@
 import { FloatingField } from '@/components/ui/FloatingField'
-import { Check, ChevronDown } from 'lucide-react'
+import { Check, ChevronDown, Search } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useMemo, useState } from 'react'
 
@@ -102,16 +102,26 @@ export function MultiCheckSelect({
           align="start"
           sideOffset={5}
           collisionPadding={10}
-          className="z-[80] flex max-h-80 w-[var(--radix-popover-trigger-width)] min-w-56 flex-col overflow-hidden rounded-lg border bg-white p-1 text-sm shadow-[0_4px_16px_#00000012]"
+          className="z-[80] flex max-h-80 w-[var(--radix-popover-trigger-width)] min-w-56 flex-col overflow-hidden rounded-lg border bg-white text-sm shadow-[0_4px_16px_#00000012]"
         >
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search"
-            aria-label={label ? `Search ${label}` : placeholder}
-            className="mx-1 mt-1 mb-1 h-9 rounded-md border px-2"
-          />
-          <div className="overflow-y-auto">
+          <div className="shrink-0 border-b bg-neutral-50/80 p-2">
+            <label className="relative block">
+              <Search
+                aria-hidden="true"
+                size={15}
+                strokeWidth={1.75}
+                className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-neutral-400"
+              />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search"
+                aria-label={label ? `Search ${label}` : placeholder}
+                className="h-10 w-full rounded-md border border-neutral-200 bg-white pr-3 pl-8 text-sm text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-900"
+              />
+            </label>
+          </div>
+          <div className="overflow-y-auto p-1">
             {filtered.map((option) => {
               const checked = selected.has(option.value)
               return (

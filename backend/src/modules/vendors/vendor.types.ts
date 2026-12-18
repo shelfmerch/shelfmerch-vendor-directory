@@ -27,6 +27,7 @@ export type VendorRecord = {
   address: string | null
   categories: VendorCategory[]
   productsOffered: string | null
+  additionalNote: string | null
   productLink: string | null
   moq: string | null
   bankDetails?: string | null

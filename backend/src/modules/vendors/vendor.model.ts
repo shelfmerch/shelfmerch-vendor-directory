@@ -73,6 +73,10 @@ const vendorSchema = new Schema(
       ...optionalText,
       maxlength: 2000,
     },
+    additionalNote: {
+      ...optionalText,
+      maxlength: 2000,
+    },
     productLink: {
       ...optionalText,
       maxlength: 2048,

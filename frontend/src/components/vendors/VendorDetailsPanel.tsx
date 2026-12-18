@@ -1,12 +1,33 @@
 import { CategoryChip } from '@/components/vendors/CategoryChip'
 import { VendorDocuments } from '@/components/vendors/VendorDocuments'
 import { notify } from '@/lib/feedback'
+import { parseBankDetails } from '@/lib/vendor-form'
 import { contactLinks } from '@/lib/phone'
 import { ApiError } from '@/services/api'
 import { revealBankDetails } from '@/services/vendors'
 import { Button } from '@/components/ui/button'
 import type { Vendor } from '@/types/vendor'
-import { Check, CircleCheck, CircleSlash, Copy, ExternalLink, Mail, MessageCircle, Pencil, Phone, X } from 'lucide-react'
+import {
+  Building2,
+  Check,
+  CircleCheck,
+  CircleSlash,
+  ClipboardList,
+  Copy,
+  ExternalLink,
+  Landmark,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Package,
+  Pencil,
+  Phone,
+  StickyNote,
+  Tags,
+  UserRound,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -45,43 +66,48 @@ const formatWhen = (value: string) => {
 
 export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, onStatus }: Props) {
   const [feedback, setFeedback] = useState<string | null>(null)
-  const [bankFor, setBankFor] = useState<string | null>(null)
   const [bankText, setBankText] = useState<string | null>(null)
   const [bankError, setBankError] = useState<string | null>(null)
-  const [revealing, setRevealing] = useState(false)
-  const bankVisible = bankFor === vendor?.id && bankText !== null
+  const [bankLoading, setBankLoading] = useState(false)
   const links = contactLinks(vendor?.mobileNumber)
+  const parsedBank = present(bankText) ? parseBankDetails(bankText) : null
   useEffect(() => {
     if (!feedback) return
     const timer = window.setTimeout(() => setFeedback(null), 1800)
     return () => window.clearTimeout(timer)
   }, [feedback])
 
-  const toggleBank = async () => {
-    if (!vendor) return
-
-    if (bankVisible) {
-      setBankFor(null)
+  useEffect(() => {
+    if (!vendor || vendor.bankDetailsState !== 'available') {
       setBankText(null)
       setBankError(null)
+      setBankLoading(false)
       return
     }
 
-    setRevealing(true)
+    const vendorId = vendor.id
+    let cancelled = false
+    setBankLoading(true)
     setBankError(null)
 
-    try {
-      const body = await revealBankDetails(vendor.id)
-      setBankText(body.data.bankDetails)
-      setBankFor(vendor.id)
-    } catch (caught) {
-      setBankFor(null)
-      setBankText(null)
-      setBankError(caught instanceof ApiError ? caught.message : 'Unable to reveal bank details.')
-    } finally {
-      setRevealing(false)
+    void revealBankDetails(vendorId)
+      .then((body) => {
+        if (cancelled) return
+        setBankText(body.data.bankDetails)
+      })
+      .catch((caught) => {
+        if (cancelled) return
+        setBankText(null)
+        setBankError(caught instanceof ApiError ? caught.message : 'Unable to load bank details.')
+      })
+      .finally(() => {
+        if (!cancelled) setBankLoading(false)
+      })
+
+    return () => {
+      cancelled = true
     }
-  }
+  }, [vendor?.id, vendor?.bankDetailsState])
 
   const copy = async (label: string, value: string) => {
     try {
@@ -107,29 +133,27 @@ export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, o
           aria-describedby={undefined}
           className="vendor-drawer fixed z-50 flex h-full min-h-0 flex-col overflow-hidden bg-white outline-none"
         >
-          <header className="flex shrink-0 items-start justify-between gap-3 border-b px-6 py-5">
-            <div className="min-w-0">
-              <Dialog.Title
-                className="truncate text-xl font-semibold tracking-[-0.03em]"
-                title={vendor?.companyName}
-              >
-                {vendor?.companyName ?? (loading ? 'Loading supplier' : 'Supplier')}
-              </Dialog.Title>
-              {vendor ? (
-                <p className="mt-2">
-                  <span className="state" data-status={vendor.status}>
-                    {vendor.status}
-                  </span>
-                </p>
-              ) : null}
-            </div>
-            <Dialog.Close
-              type="button"
-              aria-label="Close"
-              className="grid size-9 shrink-0 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100"
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b px-6 py-5">
+            <Dialog.Title
+              className="min-w-0 truncate text-xl font-semibold tracking-[-0.03em]"
+              title={vendor?.companyName}
             >
-              <X size={18} />
-            </Dialog.Close>
+              {vendor?.companyName ?? (loading ? 'Loading supplier' : 'Supplier')}
+            </Dialog.Title>
+            <div className="flex shrink-0 items-center gap-2">
+              {vendor ? (
+                <span className="state" data-status={vendor.status}>
+                  {vendor.status}
+                </span>
+              ) : null}
+              <Dialog.Close
+                type="button"
+                aria-label="Close"
+                className="grid size-9 shrink-0 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100"
+              >
+                <X size={18} />
+              </Dialog.Close>
+            </div>
           </header>
 
           <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-6 py-5">
@@ -141,50 +165,100 @@ export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, o
             ) : null}
             {vendor ? (
               <>
-                <div className="mb-4 flex flex-wrap gap-2">
-                  {vendor.categories.map((category) => (
-                    <CategoryChip key={category.id} categoryId={category.id} name={category.name} />
-                  ))}
-                </div>
+                {vendor.categories.length > 0 ||
+                present(vendor.productsOffered) ||
+                present(vendor.moq) ||
+                present(vendor.additionalNote) ? (
+                  <section className="mb-5 space-y-4">
+                    {vendor.categories.length > 0 ? (
+                      <div>
+                        <SectionTitle icon={Tags}>Product Categories</SectionTitle>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {vendor.categories.map((category) => (
+                            <CategoryChip
+                              key={category.id}
+                              categoryId={category.id}
+                              name={category.name}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                    {present(vendor.productsOffered) || present(vendor.moq) ? (
+                      <div className="flex items-start justify-between gap-4">
+                        {present(vendor.productsOffered) ? (
+                          <div className="min-w-0 flex-1">
+                            <SectionTitle icon={Package}>Products Offered</SectionTitle>
+                            <p className="mt-1.5 text-sm text-neutral-700 break-words [overflow-wrap:anywhere]">
+                              {vendor.productsOffered}
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="min-w-0 flex-1" />
+                        )}
+                        {present(vendor.moq) ? (
+                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#f0c94d] bg-[#ffe566] px-3 py-1.5 text-xs font-medium text-[#5c4a12]">
+                            <Package
+                              aria-hidden="true"
+                              size={14}
+                              strokeWidth={1.75}
+                              className="shrink-0"
+                            />
+                            MOQ: {vendor.moq}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {present(vendor.additionalNote) ? (
+                      <div className="flex items-start gap-2.5 rounded-md border border-[#bfdbfe] bg-[#eff6ff] px-3 py-2.5 text-sm text-[#1e3a8a]">
+                        <StickyNote
+                          aria-hidden="true"
+                          size={16}
+                          strokeWidth={1.75}
+                          className="mt-0.5 shrink-0 text-[#1d4ed8]"
+                        />
+                        <p className="min-w-0 break-words [overflow-wrap:anywhere]">
+                          <span className="font-semibold">Additional note.</span>{' '}
+                          {vendor.additionalNote}
+                        </p>
+                      </div>
+                    ) : null}
+                  </section>
+                ) : null}
                 <div className="mb-4 flex flex-wrap gap-2">
                   {links.call ? (
-                    <QuickLink href={links.call} icon={<Phone size={14} />}>
-                      Call
-                    </QuickLink>
+                    <QuickLink href={links.call} label="Call" icon={<Phone size={16} />} />
                   ) : null}
                   {links.whatsapp ? (
-                    <QuickLink href={links.whatsapp} icon={<MessageCircle size={14} />} external>
-                      WhatsApp
-                    </QuickLink>
+                    <QuickLink
+                      href={links.whatsapp}
+                      label="WhatsApp"
+                      icon={<MessageCircle size={16} />}
+                      external
+                    />
                   ) : null}
                   {present(vendor.email) ? (
-                    <QuickLink href={`mailto:${vendor.email}`} icon={<Mail size={14} />}>
-                      Email
-                    </QuickLink>
+                    <QuickLink
+                      href={`mailto:${vendor.email}`}
+                      label="Email"
+                      icon={<Mail size={16} />}
+                    />
                   ) : null}
                   {present(vendor.productLink) && safeHref(vendor.productLink) ? (
-                    <QuickLink href={safeHref(vendor.productLink) ?? ''} icon={<ExternalLink size={14} />} external>
-                      Product link
-                    </QuickLink>
+                    <QuickLink
+                      href={safeHref(vendor.productLink) ?? ''}
+                      label="Product link"
+                      icon={<ExternalLink size={16} />}
+                      external
+                    />
                   ) : null}
                 </div>
-                {present(vendor.taxRegistrationNumber) ? (
-                  <InfoSection title="Company">
-                    <FieldValue
-                      label="GST / Tax number"
-                      value={vendor.taxRegistrationNumber}
-                      truncate
-                      onCopy={copy}
-                      copied={feedback === 'GST / Tax number'}
-                    />
-                  </InfoSection>
-                ) : null}
                 {present(vendor.contactPerson) ||
                 present(vendor.mobileNumber) ||
                 present(vendor.alternateContactPerson) ||
                 present(vendor.alternateMobileNumber) ||
                 present(vendor.email) ? (
-                  <InfoSection title="Contact">
+                  <InfoSection title="Contact" icon={UserRound}>
                     {present(vendor.contactPerson) ? (
                       <FieldValue label="Contact person" value={vendor.contactPerson} />
                     ) : null}
@@ -222,57 +296,100 @@ export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, o
                     ) : null}
                   </InfoSection>
                 ) : null}
+                {present(vendor.taxRegistrationNumber) ? (
+                  <InfoSection title="Company" icon={Building2}>
+                    <FieldValue
+                      label="GST / Tax number"
+                      value={vendor.taxRegistrationNumber}
+                      truncate
+                      onCopy={copy}
+                      copied={feedback === 'GST / Tax number'}
+                    />
+                  </InfoSection>
+                ) : null}
                 {present(vendor.country) || present(vendor.state) || present(vendor.city) || present(vendor.address) ? (
-                  <InfoSection title="Location">
+                  <InfoSection title="Location" icon={MapPin}>
                     {present(vendor.country) ? <FieldValue label="Country" value={vendor.country} /> : null}
                     {present(vendor.state) ? <FieldValue label="State" value={vendor.state} /> : null}
                     {present(vendor.city) ? <FieldValue label="City" value={vendor.city} /> : null}
                     {present(vendor.address) ? <FieldValue label="Address" value={vendor.address} /> : null}
                   </InfoSection>
                 ) : null}
-                {present(vendor.productsOffered) || present(vendor.productLink) || present(vendor.moq) ? (
-                  <InfoSection title="Products">
-                    {present(vendor.productsOffered) ? (
-                      <FieldValue label="Offered" value={vendor.productsOffered} />
-                    ) : null}
-                    {present(vendor.productLink) && safeHref(vendor.productLink) ? (
-                      <FieldValue
-                        label="Catalog link"
-                        value={vendor.productLink}
-                        href={safeHref(vendor.productLink) ?? undefined}
-                        truncate
-                      />
-                    ) : null}
-                    {present(vendor.moq) ? <FieldValue label="MOQ" value={vendor.moq} /> : null}
+                {present(vendor.productLink) && safeHref(vendor.productLink) ? (
+                  <InfoSection title="Products" icon={Package}>
+                    <FieldValue
+                      label="Catalog link"
+                      value={vendor.productLink}
+                      href={safeHref(vendor.productLink) ?? undefined}
+                      truncate
+                    />
                   </InfoSection>
                 ) : null}
                 {vendor.bankDetailsState && vendor.bankDetailsState !== 'empty' ? (
-                  <InfoSection title="Bank details">
-                    <dt className="text-neutral-500">Details</dt>
-                    <dd className="min-w-0 break-words [overflow-wrap:anywhere]">
-                      {vendor.bankDetailsState === 'locked'
-                        ? 'Stored. They can be shown after encryption is configured.'
-                        : bankVisible
-                          ? bankText
-                          : 'Hidden'}
-                      {bankError ? <span className="mt-1 block text-destructive">{bankError}</span> : null}
-                      {vendor.bankDetailsState === 'available' ? (
-                        <button
-                          type="button"
-                          className="ml-2 text-xs font-medium underline disabled:opacity-60"
-                          disabled={revealing}
-                          onClick={() => void toggleBank()}
-                        >
-                          {revealing ? 'Revealing' : bankVisible ? 'Hide' : 'Reveal'}
-                        </button>
-                      ) : null}
-                    </dd>
+                  <InfoSection title="Bank details" icon={Landmark}>
+                    {vendor.bankDetailsState === 'locked' ? (
+                      <FieldValue
+                        label="Details"
+                        value="Stored. They can be shown after encryption is configured."
+                      />
+                    ) : bankLoading ? (
+                      <FieldValue label="Details" value="Loading…" />
+                    ) : bankError ? (
+                      <>
+                        <dt className="pt-1 text-neutral-500">Details</dt>
+                        <dd className="pt-1 text-destructive">{bankError}</dd>
+                      </>
+                    ) : parsedBank?.structured ? (
+                      <>
+                        {present(parsedBank.accountHolderName) ? (
+                          <FieldValue
+                            label="Account holder"
+                            value={parsedBank.accountHolderName}
+                            onCopy={copy}
+                            copied={feedback === 'Account holder'}
+                          />
+                        ) : null}
+                        {present(parsedBank.bankName) ? (
+                          <FieldValue
+                            label="Bank name"
+                            value={parsedBank.bankName}
+                            onCopy={copy}
+                            copied={feedback === 'Bank name'}
+                          />
+                        ) : null}
+                        {present(parsedBank.accountNumber) ? (
+                          <FieldValue
+                            label="Account number"
+                            value={parsedBank.accountNumber}
+                            onCopy={copy}
+                            copied={feedback === 'Account number'}
+                          />
+                        ) : null}
+                        {present(parsedBank.ifscCode) ? (
+                          <FieldValue
+                            label="IFSC code"
+                            value={parsedBank.ifscCode}
+                            onCopy={copy}
+                            copied={feedback === 'IFSC code'}
+                          />
+                        ) : null}
+                      </>
+                    ) : present(bankText) ? (
+                      <FieldValue
+                        label="Details"
+                        value={bankText}
+                        onCopy={copy}
+                        copied={feedback === 'Details'}
+                      />
+                    ) : (
+                      <FieldValue label="Details" value="—" />
+                    )}
                   </InfoSection>
                 ) : null}
                 <section className="mt-6 border-t pt-5">
-                  <VendorDocuments vendorId={vendor.id} isAdmin={isAdmin} />
+                  <VendorDocuments vendorId={vendor.id} />
                 </section>
-                <InfoSection title="Record">
+                <InfoSection title="Record" icon={ClipboardList}>
                   <FieldValue label="Added by" value={vendor.createdBy?.name ?? '—'} />
                   <FieldValue label="Last updated by" value={vendor.updatedBy?.name ?? '—'} />
                   <FieldValue label="Created" value={formatWhen(vendor.createdAt)} />
@@ -316,30 +433,50 @@ export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, o
 function QuickLink({
   href,
   icon,
+  label,
   external,
-  children,
 }: {
   href: string
   icon: ReactNode
+  label: string
   external?: boolean
-  children: ReactNode
 }) {
   return (
     <a
       href={href}
-      className="inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium hover:border-black"
+      aria-label={label}
+      title={label}
+      className="grid size-9 place-items-center rounded-full border text-neutral-700 hover:border-black hover:text-neutral-900"
       {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
     >
       {icon}
-      {children}
     </a>
   )
 }
 
-function InfoSection({ title, children }: { title: string; children: ReactNode }) {
+function SectionTitle({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
+  return (
+    <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-900">
+      <Icon aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0 text-neutral-700" />
+      {children}
+    </h3>
+  )
+}
+
+function InfoSection({
+  title,
+  icon,
+  children,
+}: {
+  title: string
+  icon: LucideIcon
+  children: ReactNode
+}) {
   return (
     <section className="mt-6 border-t pt-5">
-      <h3 className="mb-3 text-xs font-semibold tracking-[0.06em] text-neutral-500 uppercase">{title}</h3>
+      <div className="mb-3">
+        <SectionTitle icon={icon}>{title}</SectionTitle>
+      </div>
       <dl className="detail-grid grid grid-cols-[7.5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 text-sm">{children}</dl>
     </section>
   )
@@ -370,7 +507,7 @@ function FieldValue({
         {href ? (
           <a
             href={href}
-            className={`${textClass} flex-1 pt-1 hover:underline`}
+            className={`${textClass} flex-1 pt-1 text-[#1d4ed8] underline-offset-2 hover:underline`}
             title={value}
             {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
           >

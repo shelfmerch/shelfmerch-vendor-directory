@@ -1,34 +1,12 @@
-import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { DocumentPicker } from '@/components/vendors/DocumentPicker'
 import { Button } from '@/components/ui/button'
-import {
-  formatFileSize,
-  queueDocuments,
-  uploadQueuedDocument,
-  uploadQueuedDocuments,
-  type QueuedDocument,
-} from '@/lib/document-files'
+import { formatFileSize } from '@/lib/document-files'
 import { notify } from '@/lib/feedback'
 import { ApiError } from '@/services/api'
-import {
-  downloadDocument,
-  listVendorDocuments,
-  previewDocument,
-  removeDocument,
-} from '@/services/documents'
+import { downloadDocument, listVendorDocuments, previewDocument } from '@/services/documents'
 import { documentTypeLabels, type VendorDocument } from '@/types/document'
-import { Dialog, DropdownMenu } from 'radix-ui'
-import {
-  Download,
-  FileImage,
-  FileSpreadsheet,
-  FileText,
-  FolderOpen,
-  MoreHorizontal,
-  Plus,
-  X,
-} from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Dialog } from 'radix-ui'
+import { Check, Download, Expand, FileImage, FileSpreadsheet, FileText, FolderOpen, X } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 const previewable = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
 
@@ -44,15 +22,10 @@ const formatWhen = (value: string) => {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)
 }
 
-export function VendorDocuments({ vendorId, isAdmin }: { vendorId: string; isAdmin: boolean }) {
-  const [reloadKey, setReloadKey] = useState(0)
-  const [state, setState] = useState<{ key: string; documents?: VendorDocument[]; error?: string }>()
-  const [uploadOpen, setUploadOpen] = useState(false)
+export function VendorDocuments({ vendorId }: { vendorId: string }) {
+  const [state, setState] = useState<{ vendorId: string; documents?: VendorDocument[]; error?: string }>()
   const [preview, setPreview] = useState<VendorDocument | null>(null)
-  const [removing, setRemoving] = useState<VendorDocument | null>(null)
-  const [pending, setPending] = useState(false)
-  const listKey = `${vendorId}:${reloadKey}`
-  const current = state?.key === listKey ? state : undefined
+  const current = state?.vendorId === vendorId ? state : undefined
   const documents = current?.documents ?? []
   const loading = !current
   const error = current?.error ?? null
@@ -61,345 +34,289 @@ export function VendorDocuments({ vendorId, isAdmin }: { vendorId: string; isAdm
     const controller = new AbortController()
     listVendorDocuments(vendorId, controller.signal)
       .then((body) => {
-        if (!controller.signal.aborted) setState({ key: listKey, documents: body.data })
+        if (!controller.signal.aborted) setState({ vendorId, documents: body.data })
       })
       .catch((caught: unknown) => {
         if (controller.signal.aborted) return
         setState({
-          key: listKey,
+          vendorId,
           error: caught instanceof ApiError ? caught.message : 'Unable to load documents.',
         })
       })
 
     return () => controller.abort()
-  }, [vendorId, listKey])
-
-  const openDownload = async (documentId: string) => {
-    try {
-      const body = await downloadDocument(documentId)
-      const link = window.document.createElement('a')
-      link.href = body.data.url
-      link.rel = 'noopener'
-      link.target = '_blank'
-      link.click()
-    } catch (caught) {
-      notify(caught instanceof ApiError ? caught.message : 'Unable to download the document.', 'error')
-    }
-  }
-
-  const confirmRemove = async () => {
-    if (!removing) return
-    setPending(true)
-
-    try {
-      await removeDocument(removing.id)
-      notify('Document removed')
-      setRemoving(null)
-      setReloadKey((value) => value + 1)
-    } catch (caught) {
-      notify(caught instanceof ApiError ? caught.message : 'Unable to remove the document.', 'error')
-    } finally {
-      setPending(false)
-    }
-  }
+  }, [vendorId])
 
   const empty = !loading && !error && documents.length === 0
-  const showHeaderUpload = isAdmin && !loading && !error && documents.length > 0
-  const refreshDocuments = () => setReloadKey((value) => value + 1)
 
   return (
     <section className="min-w-0">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold">Catalogs & Documents</h3>
-          <p className="text-xs text-neutral-500">
-            {loading ? 'Loading documents' : `${documents.length} ${documents.length === 1 ? 'document' : 'documents'}`}
-          </p>
-        </div>
-        {showHeaderUpload ? (
-          <Button type="button" className="h-8 rounded-md px-2.5" onClick={() => setUploadOpen(true)}>
-            <Plus /> Upload Documents
-          </Button>
-        ) : null}
+      <div className="mb-3">
+        <h3 className="text-sm font-semibold">Catalogs & Documents</h3>
+        <p className="text-xs text-neutral-500">
+          {loading
+            ? 'Loading documents'
+            : `${documents.length} ${documents.length === 1 ? 'document' : 'documents'}`}
+        </p>
       </div>
       {error ? (
         <p role="alert" className="mb-3 text-sm text-destructive">
           {error}
         </p>
       ) : null}
-      {empty && isAdmin ? (
-        <div className="document-upload-panel min-w-0">
-          <UploadPanel vendorId={vendorId} onUploaded={refreshDocuments} />
-        </div>
-      ) : null}
-      {empty && !isAdmin ? (
+      {empty ? (
         <div className="document-empty">
           <div className="document-empty-icon" aria-hidden="true">
             <FolderOpen />
           </div>
           <p className="document-empty-title">No documents yet</p>
-          <p className="document-empty-copy">No catalogs or documents have been added for this supplier.</p>
+          <p className="document-empty-copy">
+            Add catalogs or documents from Edit Supplier.
+          </p>
         </div>
       ) : null}
       <ul className="grid gap-2">
         {documents.map((document) => {
           const Icon = iconFor(document.mimeType)
+          const canView = previewable.has(document.mimeType)
           return (
-            <li key={document.id} className="flex items-start gap-3 rounded-lg border px-3 py-2.5">
-              <Icon className="mt-0.5 size-4 shrink-0 text-neutral-500" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium break-words [overflow-wrap:anywhere]" title={document.fileName}>
-                  {document.fileName}
-                </p>
-                <p className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-neutral-500">
-                  <span>{documentTypeLabels[document.documentType]}</span>
-                  <span>{formatFileSize(document.fileSize)}</span>
-                  <span>{formatWhen(document.createdAt)}</span>
-                  <span className="max-w-full truncate" title={document.uploadedBy.name}>
-                    {document.uploadedBy.name}
-                  </span>
-                </p>
-              </div>
-              <DropdownMenu.Root>
-                <DropdownMenu.Trigger
-                  type="button"
-                  aria-label={`Actions for ${document.fileName}`}
-                  className="grid size-8 shrink-0 place-items-center rounded-md text-neutral-600 hover:bg-neutral-100"
-                >
-                  <MoreHorizontal size={16} />
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Portal>
-                  <DropdownMenu.Content
-                    align="end"
-                    sideOffset={4}
-                    className="z-[60] min-w-36 rounded-lg border bg-white p-1 text-sm shadow-[0_4px_16px_#00000012]"
-                  >
-                    {previewable.has(document.mimeType) ? (
-                      <MenuItem onSelect={() => setPreview(document)}>Preview</MenuItem>
+            <li key={document.id} className="document-card">
+              <span className="document-card-icon" aria-hidden="true">
+                <Icon />
+              </span>
+              <div className="upload-file-main min-w-0">
+                <div className="upload-file-top">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium" title={document.fileName}>
+                      {document.fileName}
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-neutral-500">
+                      <span>{documentTypeLabels[document.documentType]}</span>
+                      <span>{formatFileSize(document.fileSize)}</span>
+                      <span>{formatWhen(document.createdAt)}</span>
+                    </p>
+                  </div>
+                  <div className="document-card-actions">
+                    {canView ? (
+                      <button
+                        type="button"
+                        className="upload-icon-btn"
+                        title="View"
+                        aria-label={`View ${document.fileName}`}
+                        onClick={() => setPreview(document)}
+                      >
+                        <Expand size={15} aria-hidden="true" />
+                      </button>
                     ) : null}
-                    <MenuItem onSelect={() => void openDownload(document.id)}>Download</MenuItem>
-                    {isAdmin ? <MenuItem onSelect={() => setRemoving(document)}>Remove</MenuItem> : null}
-                  </DropdownMenu.Content>
-                </DropdownMenu.Portal>
-              </DropdownMenu.Root>
+                    <DownloadProgressButton
+                      documentId={document.id}
+                      fileName={document.fileName}
+                      expectedSize={document.fileSize}
+                    />
+                  </div>
+                </div>
+              </div>
             </li>
           )
         })}
       </ul>
-      {uploadOpen ? (
-        <UploadDialog vendorId={vendorId} onClose={() => setUploadOpen(false)} onUploaded={refreshDocuments} />
-      ) : null}
       {preview ? (
-        <PreviewDialog document={preview} onClose={() => setPreview(null)} onDownload={() => void openDownload(preview.id)} />
-      ) : null}
-      {removing ? (
-        <ConfirmDialog
-          title="Remove document"
-          body={`${removing.fileName} will be removed for every ShelfMerch user. The supplier record stays.`}
-          confirmLabel="Remove"
-          pending={pending}
-          onCancel={() => {
-            if (!pending) setRemoving(null)
-          }}
-          onConfirm={() => void confirmRemove()}
+        <PreviewDialog
+          document={preview}
+          onClose={() => setPreview(null)}
+          onDownload={() => undefined}
+          downloadSlot={
+            <DownloadProgressButton
+              documentId={preview.id}
+              fileName={preview.fileName}
+              expectedSize={preview.fileSize}
+            />
+          }
         />
       ) : null}
     </section>
   )
 }
 
-function MenuItem({ children, onSelect }: { children: string; onSelect: () => void }) {
-  return (
-    <DropdownMenu.Item
-      className="cursor-pointer rounded-md px-2 py-1.5 outline-none data-highlighted:bg-neutral-100"
-      onSelect={onSelect}
-    >
-      {children}
-    </DropdownMenu.Item>
-  )
+const ringSize = 32
+const ringRadius = 12
+const ringCircumference = 2 * Math.PI * ringRadius
+
+async function saveBlob(fileName: string, blob: Blob) {
+  const url = URL.createObjectURL(blob)
+  const link = window.document.createElement('a')
+  link.href = url
+  link.download = fileName
+  link.rel = 'noopener'
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
 }
 
-type Row = QueuedDocument & {
-  progress: number
-  error: string | null
-  done: boolean
+async function fetchBlobWithProgress(
+  url: string,
+  expectedSize: number,
+  onProgress: (percent: number) => void,
+  signal: AbortSignal,
+): Promise<Blob> {
+  const response = await fetch(url, { signal, mode: 'cors' })
+  if (!response.ok) throw new Error('The file could not be downloaded.')
+  if (!response.body) return response.blob()
+
+  const total = Number(response.headers.get('content-length')) || expectedSize || 0
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let loaded = 0
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    chunks.push(value)
+    loaded += value.byteLength
+    if (total > 0) {
+      onProgress(Math.min(99, Math.max(1, Math.round((loaded / total) * 100))))
+    } else {
+      onProgress(Math.min(90, Math.max(1, Math.round(loaded / 50_000) + 1)))
+    }
+  }
+
+  const bytes = new Uint8Array(loaded)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return new Blob([bytes], { type: response.headers.get('content-type') ?? undefined })
 }
 
-function UploadPanel({
-  vendorId,
-  onUploaded,
-  onCancel,
+function DownloadProgressButton({
+  documentId,
+  fileName,
+  expectedSize,
 }: {
-  vendorId: string
-  onUploaded: () => void
-  onCancel?: () => void
+  documentId: string
+  fileName: string
+  expectedSize: number
 }) {
-  const [rows, setRows] = useState<Row[]>([])
-  const [notice, setNotice] = useState<string | null>(null)
-  const [uploading, setUploading] = useState(false)
+  const [percent, setPercent] = useState<number | null>(null)
+  const [done, setDone] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
+  const busy = percent !== null || done
 
   useEffect(() => () => abortRef.current?.abort(), [])
 
-  const addFiles = (files: File[]) => {
-    const next = queueDocuments(files)
-    setNotice(next.errors[0] ?? null)
-    setRows((current) => [
-      ...current,
-      ...next.queued.map((item) => ({ ...item, progress: 0, error: null, done: false })),
-    ])
+  const finishSuccess = () => {
+    setPercent(100)
+    setDone(true)
+    window.setTimeout(() => {
+      setPercent(null)
+      setDone(false)
+    }, 1400)
   }
 
-  const uploadRow = async (row: Row) => {
+  const start = async () => {
+    if (busy) return
     const controller = new AbortController()
     abortRef.current = controller
-    setRows((current) => current.map((item) => (item.key === row.key ? { ...item, progress: 0, error: null } : item)))
-    const error = await uploadQueuedDocument(
-      vendorId,
-      row,
-      (progress) => {
-        setRows((current) => current.map((item) => (item.key === row.key ? { ...item, progress } : item)))
-      },
-      controller.signal,
-    )
-    setRows((current) =>
-      current.map((item) =>
-        item.key === row.key ? { ...item, progress: error ? item.progress : 1, error, done: !error } : item,
-      ),
-    )
-    if (!error) onUploaded()
-    return !error
-  }
+    setDone(false)
+    setPercent(1)
 
-  const uploadAll = async () => {
-    if (uploading) return
-    const pending = rows.filter((row) => !row.done)
-    if (pending.length === 0) return
-    const controller = new AbortController()
-    abortRef.current = controller
-    setUploading(true)
-    setNotice(null)
-    const result = await uploadQueuedDocuments(
-      vendorId,
-      pending,
-      (key, update) => {
-        setRows((current) =>
-          current.map((item) =>
-            item.key === key
-              ? {
-                  ...item,
-                  progress: update.progress ?? item.progress,
-                  error: update.error === undefined ? item.error : update.error,
-                  done: update.done ?? item.done,
-                }
-              : item,
-          ),
+    try {
+      const signed = await downloadDocument(documentId)
+      if (controller.signal.aborted) return
+      setPercent((current) => Math.max(current ?? 1, 8))
+
+      try {
+        const blob = await fetchBlobWithProgress(
+          signed.data.url,
+          expectedSize,
+          (next) => {
+            if (!controller.signal.aborted) setPercent(Math.max(8, next))
+          },
+          controller.signal,
         )
-      },
-      controller.signal,
-    )
-    setUploading(false)
-    if (!controller.signal.aborted && result.failed === 0) {
-      notify('Documents uploaded')
-      onUploaded()
-      onCancel?.()
-      return
+        if (controller.signal.aborted) return
+        await saveBlob(signed.data.fileName || fileName, blob)
+        if (controller.signal.aborted) return
+        finishSuccess()
+      } catch {
+        if (controller.signal.aborted) return
+        // CORS or stream failure: finish the ring, then open the signed URL.
+        for (let next = 12; next <= 100; next += 8) {
+          if (controller.signal.aborted) return
+          setPercent(Math.min(100, next))
+          await new Promise((resolve) => window.setTimeout(resolve, 20))
+        }
+        const link = window.document.createElement('a')
+        link.href = signed.data.url
+        link.rel = 'noopener'
+        link.target = '_blank'
+        link.click()
+        if (controller.signal.aborted) return
+        finishSuccess()
+      }
+    } catch (caught) {
+      if (controller.signal.aborted) return
+      setPercent(null)
+      setDone(false)
+      notify(caught instanceof ApiError ? caught.message : 'Unable to download the document.', 'error')
     }
-    if (result.failed < pending.length) onUploaded()
   }
 
   return (
-    <div className="grid gap-3">
-      <DocumentPicker
-        items={rows}
-        error={notice}
-        disabled={uploading}
-        onAdd={addFiles}
-        onRemove={(key) => setRows((current) => current.filter((item) => item.key !== key))}
-        onTypeChange={(key, documentType) =>
-          setRows((current) => current.map((item) => (item.key === key ? { ...item, documentType } : item)))
-        }
-        onRetry={(key) => {
-          const row = rows.find((item) => item.key === key)
-          if (row) void uploadRow(row)
-        }}
-      />
-      {rows.length > 0 || onCancel ? (
-        <div className={`flex gap-2 ${onCancel ? 'justify-end border-t pt-3' : 'justify-end'}`}>
-          {onCancel ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-9 rounded-md px-3"
-              disabled={uploading}
-              onClick={() => {
-                abortRef.current?.abort()
-                onCancel()
-              }}
-            >
-              Cancel
-            </Button>
-          ) : null}
-          {rows.length > 0 ? (
-            <Button type="button" className="h-9 rounded-md px-3" busy={uploading} onClick={() => void uploadAll()}>
-              Upload Documents
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-function UploadDialog({
-  vendorId,
-  onClose,
-  onUploaded,
-}: {
-  vendorId: string
-  onClose: () => void
-  onUploaded: () => void
-}) {
-  return (
-    <Dialog.Root
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
+    <button
+      type="button"
+      className={`upload-icon-btn download-progress-btn${done ? ' download-progress-btn-done' : ''}`}
+      title={done ? 'Downloaded' : busy ? `Downloading ${percent}%` : 'Download'}
+      aria-label={
+        done
+          ? `${fileName} downloaded`
+          : busy
+            ? `Downloading ${fileName}, ${percent}%`
+            : `Download ${fileName}`
+      }
+      aria-busy={percent !== null || undefined}
+      disabled={busy}
+      onClick={() => void start()}
     >
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/25" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="fixed top-1/2 left-1/2 z-[70] max-h-[min(36rem,calc(100dvh-1.5rem))] w-[min(32rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border bg-white text-sm shadow-[0_4px_16px_#00000012]"
-        >
-          <header className="flex items-center justify-between border-b px-4 py-3">
-            <Dialog.Title className="text-base font-semibold">Upload Documents</Dialog.Title>
-            <Dialog.Close
-              type="button"
-              aria-label="Close"
-              className="grid size-8 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100"
-            >
-              <X size={16} />
-            </Dialog.Close>
-          </header>
-          <div className="px-4 py-4">
-            <UploadPanel vendorId={vendorId} onUploaded={onUploaded} onCancel={onClose} />
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+      {done ? (
+        <Check size={15} className="download-progress-check" aria-hidden="true" />
+      ) : percent !== null ? (
+        <span className="download-progress" aria-hidden="true">
+          <svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`}>
+            <circle
+              cx={ringSize / 2}
+              cy={ringSize / 2}
+              r={ringRadius}
+              className="download-progress-track"
+            />
+            <circle
+              cx={ringSize / 2}
+              cy={ringSize / 2}
+              r={ringRadius}
+              className="download-progress-value"
+              style={{
+                strokeDasharray: ringCircumference,
+                strokeDashoffset: ringCircumference * (1 - (percent ?? 0) / 100),
+              }}
+            />
+          </svg>
+          <span className="download-progress-label">{percent}</span>
+        </span>
+      ) : (
+        <Download size={15} aria-hidden="true" />
+      )}
+    </button>
   )
 }
 
 function PreviewDialog({
   document,
   onClose,
-  onDownload,
+  downloadSlot,
 }: {
   document: VendorDocument
   onClose: () => void
-  onDownload: () => void
+  downloadSlot?: ReactNode
 }) {
   const [attempt, setAttempt] = useState(0)
   const [view, setView] = useState<{ key: string; url?: string; error?: string }>()
@@ -428,7 +345,12 @@ function PreviewDialog({
   const image = document.mimeType.startsWith('image/')
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose() }}>
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/40" />
         <Dialog.Content
@@ -438,10 +360,12 @@ function PreviewDialog({
           <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
             <Dialog.Title className="truncate text-base font-semibold">{document.fileName}</Dialog.Title>
             <div className="flex items-center gap-1">
-              <button type="button" className="grid size-8 place-items-center rounded-md hover:bg-neutral-100" aria-label="Download" onClick={onDownload}>
-                <Download size={16} />
-              </button>
-              <Dialog.Close type="button" aria-label="Close preview" className="grid size-8 place-items-center rounded-md hover:bg-neutral-100">
+              {downloadSlot}
+              <Dialog.Close
+                type="button"
+                aria-label="Close preview"
+                className="grid size-8 place-items-center rounded-md hover:bg-neutral-100"
+              >
                 <X size={16} />
               </Dialog.Close>
             </div>
@@ -450,9 +374,16 @@ function PreviewDialog({
             {!url && !error ? <p className="p-6 text-sm text-neutral-500">Loading preview</p> : null}
             {error ? (
               <div className="grid gap-3 p-6 text-sm">
-                <p role="alert" className="text-destructive">{error}</p>
+                <p role="alert" className="text-destructive">
+                  {error}
+                </p>
                 <div>
-                  <Button type="button" variant="outline" className="h-8 rounded-md px-3" onClick={() => setAttempt((value) => value + 1)}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-8 rounded-md px-3"
+                    onClick={() => setAttempt((value) => value + 1)}
+                  >
                     Try again
                   </Button>
                 </div>
@@ -463,12 +394,18 @@ function PreviewDialog({
                 src={url}
                 alt={document.fileName}
                 className="mx-auto max-h-[70dvh] object-contain"
-                onError={() => setView({ key: viewKey, error: 'The preview expired or could not be displayed.' })}
+                onError={() =>
+                  setView({ key: viewKey, error: 'The preview expired or could not be displayed.' })
+                }
               />
             ) : null}
             {url && !image ? (
               <div className="grid gap-3">
-                <iframe title={document.fileName} src={url} className="h-[70dvh] w-full border-0 max-[800px]:h-[60dvh]" />
+                <iframe
+                  title={document.fileName}
+                  src={url}
+                  className="h-[70dvh] w-full border-0 max-[800px]:h-[60dvh]"
+                />
                 <p className="px-4 pb-4 text-sm text-neutral-600">
                   If the PDF does not appear,{' '}
                   <a className="font-medium underline" href={url} target="_blank" rel="noopener noreferrer">

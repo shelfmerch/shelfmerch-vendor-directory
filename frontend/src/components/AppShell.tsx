@@ -37,6 +37,7 @@ export function AppShell() {
 
   const vendorForm =
     location.pathname === '/vendors/new' || /^\/vendors\/[^/]+\/edit$/.test(location.pathname)
+  const pageKey = location.pathname.split('/').filter(Boolean)[0] ?? 'dashboard'
   const initials = employee.name
     .trim()
     .split(/\s+/)
@@ -114,7 +115,9 @@ export function AppShell() {
         </span>
       </header>
       <main>
-        <Outlet />
+        <div key={pageKey} className="page-transition">
+          <Outlet />
+        </div>
       </main>
       <nav className="tab-bar" aria-label="Mobile">
         <NavLink to="/dashboard">

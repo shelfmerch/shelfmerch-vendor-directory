@@ -1,11 +1,20 @@
 import type { ApiError } from '@/services/api'
 import type { Vendor, VendorWrite } from '@/types/vendor'
 
+export type BankDetailFields = {
+  accountHolderName: string
+  bankName: string
+  accountNumber: string
+  confirmAccountNumber: string
+  ifscCode: string
+}
+
 export type VendorFormValues = {
   companyName: string
   taxRegistrationNumber: string
   categoryIds: string[]
   productsOffered: string
+  additionalNote: string
   productLink: string
   moq: string
   contactPerson: string
@@ -17,14 +26,27 @@ export type VendorFormValues = {
   state: string
   city: string
   address: string
-  bankDetails: string
+  accountHolderName: string
+  bankName: string
+  accountNumber: string
+  confirmAccountNumber: string
+  ifscCode: string
 }
+
+export const emptyBankDetails = (): BankDetailFields => ({
+  accountHolderName: '',
+  bankName: '',
+  accountNumber: '',
+  confirmAccountNumber: '',
+  ifscCode: '',
+})
 
 export const emptyVendorForm = (): VendorFormValues => ({
   companyName: '',
   taxRegistrationNumber: '',
   categoryIds: [],
   productsOffered: '',
+  additionalNote: '',
   productLink: '',
   moq: '',
   contactPerson: '',
@@ -36,8 +58,72 @@ export const emptyVendorForm = (): VendorFormValues => ({
   state: '',
   city: '',
   address: '',
-  bankDetails: '',
+  ...emptyBankDetails(),
 })
+
+const bankFieldLabels = {
+  accountHolderName: 'Account Holder Name',
+  bankName: 'Bank Name',
+  accountNumber: 'Account Number',
+  ifscCode: 'IFSC Code',
+} as const
+
+const bankLabelPattern =
+  /^(Account Holder Name|Bank Name|Account Number|Confirm Account Number|IFSC Code)\s*:\s*(.*)$/i
+
+const ifscPattern = /^[A-Za-z]{4}0[A-Za-z0-9]{6}$/
+
+export function parseBankDetails(text: string | null | undefined): BankDetailFields & { structured: boolean } {
+  const empty = { ...emptyBankDetails(), structured: false }
+  const trimmed = text?.trim() ?? ''
+  if (!trimmed) return empty
+
+  const lines = trimmed.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+  if (lines.length === 0) return empty
+
+  const parsed: BankDetailFields = emptyBankDetails()
+  let matched = 0
+
+  for (const line of lines) {
+    const match = line.match(bankLabelPattern)
+    if (!match) continue
+    matched += 1
+    const label = match[1].toLowerCase()
+    const value = match[2].trim()
+    if (label === 'account holder name') parsed.accountHolderName = value
+    else if (label === 'bank name') parsed.bankName = value
+    else if (label === 'account number') parsed.accountNumber = value
+    else if (label === 'confirm account number') parsed.confirmAccountNumber = value
+    else if (label === 'ifsc code') parsed.ifscCode = value.toUpperCase()
+  }
+
+  if (matched === 0) {
+    return { ...emptyBankDetails(), accountHolderName: trimmed, structured: false }
+  }
+
+  if (!parsed.confirmAccountNumber) {
+    parsed.confirmAccountNumber = parsed.accountNumber
+  }
+
+  return { ...parsed, structured: true }
+}
+
+export function formatBankDetails(
+  values: Pick<BankDetailFields, 'accountHolderName' | 'bankName' | 'accountNumber' | 'ifscCode'>,
+): string {
+  const lines: string[] = []
+  const accountHolderName = values.accountHolderName.trim()
+  const bankName = values.bankName.trim()
+  const accountNumber = values.accountNumber.trim()
+  const ifscCode = values.ifscCode.trim().toUpperCase()
+
+  if (accountHolderName) lines.push(`${bankFieldLabels.accountHolderName} : ${accountHolderName}`)
+  if (bankName) lines.push(`${bankFieldLabels.bankName} : ${bankName}`)
+  if (accountNumber) lines.push(`${bankFieldLabels.accountNumber}: ${accountNumber}`)
+  if (ifscCode) lines.push(`${bankFieldLabels.ifscCode}: ${ifscCode}`)
+
+  return lines.join('\n')
+}
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -76,11 +162,13 @@ export const isSafeHttpUrl = (value: string, maxLength: number): boolean => {
 }
 
 export function valuesFromVendor(vendor: Vendor): VendorFormValues {
+  const bank = parseBankDetails(vendor.bankDetails)
   return {
     companyName: vendor.companyName,
     taxRegistrationNumber: vendor.taxRegistrationNumber ?? '',
     categoryIds: vendor.categories.map((category) => category.id),
     productsOffered: vendor.productsOffered ?? '',
+    additionalNote: vendor.additionalNote ?? '',
     productLink: vendor.productLink ?? '',
     moq: vendor.moq ?? '',
     contactPerson: vendor.contactPerson ?? '',
@@ -92,7 +180,11 @@ export function valuesFromVendor(vendor: Vendor): VendorFormValues {
     state: vendor.state ?? '',
     city: vendor.city ?? '',
     address: vendor.address ?? '',
-    bankDetails: vendor.bankDetails ?? '',
+    accountHolderName: bank.accountHolderName,
+    bankName: bank.bankName,
+    accountNumber: bank.accountNumber,
+    confirmAccountNumber: bank.confirmAccountNumber,
+    ifscCode: bank.ifscCode,
   }
 }
 
@@ -119,6 +211,10 @@ export function validateVendorForm(values: VendorFormValues): Record<string, str
 
   if (values.productsOffered.trim().length > 2000) {
     errors.productsOffered = 'Use 2000 characters or fewer.'
+  }
+
+  if (values.additionalNote.trim().length > 2000) {
+    errors.additionalNote = 'Use 2000 characters or fewer.'
   }
 
   if (values.productLink.trim() && !isSafeHttpUrl(values.productLink, 2048)) {
@@ -155,8 +251,34 @@ export function validateVendorForm(values: VendorFormValues): Record<string, str
     errors.country = 'Use 100 characters or fewer.'
   }
 
-  if (values.bankDetails.trim().length > 2000) {
-    errors.bankDetails = 'Use 2000 characters or fewer.'
+  if (values.accountHolderName.trim().length > 200) {
+    errors.accountHolderName = 'Use 200 characters or fewer.'
+  }
+
+  if (values.bankName.trim().length > 200) {
+    errors.bankName = 'Use 200 characters or fewer.'
+  }
+
+  if (values.accountNumber.trim().length > 50) {
+    errors.accountNumber = 'Use 50 characters or fewer.'
+  }
+
+  const ifscCode = values.ifscCode.trim()
+  if (ifscCode && !ifscPattern.test(ifscCode)) {
+    errors.ifscCode = 'Enter a valid 11-character IFSC code.'
+  }
+
+  const accountNumber = values.accountNumber.trim()
+  const confirmAccountNumber = values.confirmAccountNumber.trim()
+  if (accountNumber || confirmAccountNumber) {
+    if (accountNumber !== confirmAccountNumber) {
+      errors.confirmAccountNumber = 'Account numbers do not match.'
+    }
+  }
+
+  const composedBank = formatBankDetails(values)
+  if (composedBank.length > 2000) {
+    errors.accountHolderName = 'Bank details must be 2000 characters or fewer.'
   }
 
   if (values.state.trim().length > 100) {
@@ -194,9 +316,10 @@ export function createVendorPayload(values: VendorFormValues, includeBankDetails
     city: textOrUndefined(values.city),
     address: textOrUndefined(values.address),
     productsOffered: textOrUndefined(values.productsOffered),
+    additionalNote: textOrUndefined(values.additionalNote),
     productLink: textOrUndefined(values.productLink),
     moq: textOrUndefined(values.moq),
-    ...(includeBankDetails ? { bankDetails: textOrUndefined(values.bankDetails) } : {}),
+    ...(includeBankDetails ? { bankDetails: textOrUndefined(formatBankDetails(values)) } : {}),
   }
 }
 
@@ -251,11 +374,12 @@ export function updateVendorPayload(
   assignOptional(body, 'city', vendor.city, values.city)
   assignOptional(body, 'address', vendor.address, values.address)
   assignOptional(body, 'productsOffered', vendor.productsOffered, values.productsOffered)
+  assignOptional(body, 'additionalNote', vendor.additionalNote, values.additionalNote)
   assignOptional(body, 'productLink', vendor.productLink, values.productLink)
   assignOptional(body, 'moq', vendor.moq, values.moq)
 
   if (includeBankDetails && vendor.bankDetailsState !== 'locked') {
-    assignOptional(body, 'bankDetails', vendor.bankDetails, values.bankDetails)
+    assignOptional(body, 'bankDetails', vendor.bankDetails, formatBankDetails(values))
   }
 
   return body
@@ -265,7 +389,8 @@ export function applyServerFieldErrors(error: ApiError): Record<string, string> 
   const fields: Record<string, string> = {}
 
   for (const detail of error.details) {
-    const key = detail.path.split('.')[0] || detail.path
+    let key = detail.path.split('.')[0] || detail.path
+    if (key === 'bankDetails') key = 'accountHolderName'
 
     if (!fields[key]) {
       fields[key] = detail.message

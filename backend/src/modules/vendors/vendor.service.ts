@@ -44,6 +44,7 @@ type PopulatedVendor = {
   address?: string
   categoryIds: PopulatedRef[]
   productsOffered?: string
+  additionalNote?: string
   productLink?: string
   moq?: string
   bankDetailsCipher?: string
@@ -133,6 +134,7 @@ const toVendorRecord = (vendor: PopulatedVendor, bankView: BankView = 'omit'): V
       name: category.name,
     })),
     productsOffered: vendor.productsOffered ?? null,
+    additionalNote: vendor.additionalNote ?? null,
     productLink: vendor.productLink ?? null,
     moq: vendor.moq ?? null,
     status: vendor.status,
@@ -214,6 +216,7 @@ const searchClauses = async (search: string): Promise<mongoose.QueryFilter<Vendo
     { state: pattern },
     { city: pattern },
     { productsOffered: pattern },
+    { additionalNote: pattern },
     { taxRegistrationNumber: pattern },
   ]
   const digits = search.replace(/\D/g, '')
@@ -429,6 +432,7 @@ export const createVendor = async (
     city: textOrNull(input.city),
     address: textOrNull(input.address),
     productsOffered: textOrNull(input.productsOffered),
+    additionalNote: textOrNull(input.additionalNote),
     productLink: textOrNull(input.productLink),
     categoryIds,
     moq: textOrNull(input.moq),
@@ -564,6 +568,7 @@ const applyUpdate = (input: UpdateVendorInput, actor: Actor) => {
   assignClearable(set, unset, 'city', input.city)
   assignClearable(set, unset, 'address', input.address)
   assignClearable(set, unset, 'productsOffered', input.productsOffered)
+  assignClearable(set, unset, 'additionalNote', input.additionalNote)
   assignClearable(set, unset, 'productLink', input.productLink)
   assignClearable(set, unset, 'moq', input.moq)
 
