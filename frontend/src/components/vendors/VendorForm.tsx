@@ -1,5 +1,6 @@
-import { queueDocuments, uploadQueuedDocuments, type QueuedDocument } from '@/lib/document-files'
-import { DocumentPicker } from '@/components/vendors/DocumentPicker'
+// Catalogs & Documents upload is hidden; suppliers use Product / Catalog Link instead.
+// import { queueDocuments, uploadQueuedDocuments, type QueuedDocument } from '@/lib/document-files'
+// import { DocumentPicker } from '@/components/vendors/DocumentPicker'
 import { useAuth } from '@/hooks/useAuth'
 import { notify } from '@/lib/feedback'
 import { CategoryChip } from '@/components/vendors/CategoryChip'
@@ -25,7 +26,7 @@ import { createVendor, listCategories, revealBankDetails, updateVendor } from '@
 import type { DuplicateWarning, Vendor, VendorCategory } from '@/types/vendor'
 import {
   Building2,
-  FileText,
+  // FileText,
   Landmark,
   MapPin,
   Package,
@@ -57,12 +58,12 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
   const [formError, setFormError] = useState<string | null>(null)
   const [bankSource, setBankSource] = useState<string | null>(null)
   const [bankLoading, setBankLoading] = useState(false)
-  const [documents, setDocuments] = useState<QueuedDocument[]>([])
-  const [documentError, setDocumentError] = useState<string | null>(null)
+  // const [documents, setDocuments] = useState<QueuedDocument[]>([])
+  // const [documentError, setDocumentError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [addedCategories, setAddedCategories] = useState<VendorCategory[]>([])
   const [creatingCategory, setCreatingCategory] = useState(false)
-  const dirty = JSON.stringify(values) !== baseline || documents.length > 0
+  const dirty = JSON.stringify(values) !== baseline
   useEffect(() => {
     onDirtyChange?.(dirty)
   }, [dirty, onDirtyChange])
@@ -260,7 +261,7 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
         )
       : createVendorPayload(values, isAdmin)
 
-    if (vendor && Object.keys(payload).length === 0 && documents.length === 0) {
+    if (vendor && Object.keys(payload).length === 0) {
       notify('No changes to save.', 'info')
       return
     }
@@ -280,13 +281,14 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
         duplicates = result.warnings?.duplicates ?? []
       }
 
-      if (documents.length > 0) {
-        const outcome = await uploadQueuedDocuments(savedId, documents, () => undefined, new AbortController().signal)
-
-        if (outcome.failed > 0) {
-          notice = `Supplier saved. ${outcome.failed} ${outcome.failed === 1 ? 'document' : 'documents'} could not be uploaded. Retry from the supplier details.`
-        }
-      }
+      // Document upload hidden; catalog files are not attached from this form.
+      // if (documents.length > 0) {
+      //   const outcome = await uploadQueuedDocuments(savedId, documents, () => undefined, new AbortController().signal)
+      //
+      //   if (outcome.failed > 0) {
+      //     notice = `Supplier saved. ${outcome.failed} ${outcome.failed === 1 ? 'document' : 'documents'} could not be uploaded. Retry from the supplier details.`
+      //   }
+      // }
 
       notify(duplicates.length ? 'Supplier saved. Check possible duplicates.' : notice)
       await navigate(`/vendors?vendor=${savedId}`, {
@@ -576,6 +578,7 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
         </section>
       ) : null}
 
+      {/* Catalogs & Documents upload hidden; Product / Catalog Link is used instead.
       <section className="panel">
         <SectionHeading icon={FileText}>Catalogs & Documents</SectionHeading>
         <div className="px-5 py-4">
@@ -595,6 +598,7 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
           />
         </div>
       </section>
+      */}
 
       <div className="form-actions flex flex-col-reverse gap-2 min-[801px]:flex-row min-[801px]:justify-end">
         <Button type="button" variant="outline" className="h-9 rounded-md px-3" asChild>

@@ -1,5 +1,6 @@
 import { CategoryChip } from '@/components/vendors/CategoryChip'
-import { VendorDocuments } from '@/components/vendors/VendorDocuments'
+// Catalogs & Documents hidden on supplier profile; Product / Catalog Link is used instead.
+// import { VendorDocuments } from '@/components/vendors/VendorDocuments'
 import { notify } from '@/lib/feedback'
 import { parseBankDetails } from '@/lib/vendor-form'
 import { contactLinks } from '@/lib/phone'
@@ -386,9 +387,11 @@ export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, o
                     )}
                   </InfoSection>
                 ) : null}
+                {/* Catalogs & Documents hidden on supplier profile.
                 <section className="mt-6 border-t pt-5">
                   <VendorDocuments vendorId={vendor.id} />
                 </section>
+                */}
                 <InfoSection title="Record" icon={ClipboardList}>
                   <FieldValue label="Added by" value={vendor.createdBy?.name ?? '—'} />
                   <FieldValue label="Last updated by" value={vendor.updatedBy?.name ?? '—'} />
