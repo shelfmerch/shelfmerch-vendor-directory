@@ -18,8 +18,10 @@ import {
   valuesFromVendor,
   type VendorFormValues,
 } from '@/lib/vendor-form'
+import { sameCategoryName } from '@/lib/category-create'
 import { ApiError } from '@/services/api'
-import { createVendor, revealBankDetails, updateVendor } from '@/services/vendors'
+import { createCategory } from '@/services/categories'
+import { createVendor, listCategories, revealBankDetails, updateVendor } from '@/services/vendors'
 import type { DuplicateWarning, Vendor, VendorCategory } from '@/types/vendor'
 import {
   Building2,
@@ -58,6 +60,8 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
   const [documents, setDocuments] = useState<QueuedDocument[]>([])
   const [documentError, setDocumentError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [addedCategories, setAddedCategories] = useState<VendorCategory[]>([])
+  const [creatingCategory, setCreatingCategory] = useState(false)
   const dirty = JSON.stringify(values) !== baseline || documents.length > 0
   useEffect(() => {
     onDirtyChange?.(dirty)
@@ -135,6 +139,12 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
   const categoryOptions = useMemo(() => {
     const assigned = new Map(categories.map((category) => [category.id, category]))
 
+    for (const category of addedCategories) {
+      if (!assigned.has(category.id)) {
+        assigned.set(category.id, category)
+      }
+    }
+
     for (const category of vendor?.categories ?? []) {
       if (!assigned.has(category.id)) {
         assigned.set(category.id, { ...category, isActive: false })
@@ -148,7 +158,7 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
         label: category.name,
         hint: category.isActive === false ? 'Inactive' : undefined,
       }))
-  }, [categories, vendor])
+  }, [addedCategories, categories, vendor])
 
   const setField = <K extends keyof VendorFormValues>(key: K, value: VendorFormValues[K]) => {
     setValues((current) => ({ ...current, [key]: value }))
@@ -158,6 +168,66 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
       delete next[key]
       return next
     })
+  }
+
+  const selectCategory = (category: VendorCategory) => {
+    setAddedCategories((current) =>
+      current.some((item) => item.id === category.id) ? current : [...current, category],
+    )
+    setValues((current) =>
+      current.categoryIds.includes(category.id)
+        ? current
+        : { ...current, categoryIds: [...current.categoryIds, category.id] },
+    )
+    setErrors((current) => {
+      if (!current.categoryIds) return current
+      const next = { ...current }
+      delete next.categoryIds
+      return next
+    })
+  }
+
+  const addCategory = async (name: string): Promise<boolean> => {
+    if (creatingCategory) {
+      return false
+    }
+
+    setCreatingCategory(true)
+
+    try {
+      const created = await createCategory(name)
+      selectCategory({
+        id: created.data.id,
+        name: created.data.name,
+        isActive: created.data.isActive,
+      })
+      notify('Category added')
+      return true
+    } catch (error) {
+      if (error instanceof ApiError && error.redirecting) {
+        return false
+      }
+
+      if (error instanceof ApiError && error.status === 409) {
+        try {
+          const listed = await listCategories()
+          const existing = listed.data.find((category) => sameCategoryName(category.name, name))
+
+          if (existing) {
+            selectCategory(existing)
+            notify('Category already exists and is now selected')
+            return true
+          }
+        } catch {
+          // Fall through to the original create error.
+        }
+      }
+
+      notify(error instanceof ApiError ? error.message : 'Unable to add the category.', 'error')
+      return false
+    } finally {
+      setCreatingCategory(false)
+    }
   }
 
   const cancelTo = vendor ? `/vendors?vendor=${vendor.id}` : '/vendors'
@@ -381,6 +451,8 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
               placeholder="Product Categories"
               invalid={Boolean(errors.categoryIds || categoryError)}
               error={errors.categoryIds || categoryError}
+              creating={creatingCategory}
+              onCreate={isAdmin ? addCategory : undefined}
               onChange={(categoryIds) => setField('categoryIds', categoryIds)}
             />
             {values.categoryIds.length > 0 ? (
