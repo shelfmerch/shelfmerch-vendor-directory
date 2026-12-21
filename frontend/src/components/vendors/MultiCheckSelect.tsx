@@ -1,5 +1,6 @@
+import { categoryCreateName, sameCategoryName } from '@/lib/category-create'
 import { FloatingField } from '@/components/ui/FloatingField'
-import { Check, ChevronDown, Search } from 'lucide-react'
+import { Check, ChevronDown, Plus, Search } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useMemo, useState } from 'react'
 
@@ -20,6 +21,8 @@ type Props = {
   label?: string
   required?: boolean
   error?: string | null
+  creating?: boolean
+  onCreate?: (name: string) => boolean | Promise<boolean>
 }
 
 export function MultiCheckSelect({
@@ -33,23 +36,49 @@ export function MultiCheckSelect({
   label,
   required,
   error,
+  creating,
+  onCreate,
 }: Props) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [draft, setDraft] = useState('')
   const selected = useMemo(() => new Set(values), [values])
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()
     return options.filter((option) => option.label.toLowerCase().includes(needle))
   }, [options, query])
+  const createName = onCreate ? categoryCreateName(draft, options) : null
+  const draftName = draft.trim()
+  const duplicateDraft = Boolean(
+    onCreate &&
+      draftName &&
+      options.some((option) => sameCategoryName(option.label, draftName)),
+  )
   const summary =
     values.length === 0
       ? ''
       : values.length === 1
         ? (options.find((option) => option.value === values[0])?.label ?? '1 selected')
         : `${values.length} selected`
+  const emptyLabel = query.trim()
+    ? 'No matching categories'
+    : onCreate
+      ? 'No categories yet'
+      : 'No matches'
 
   const toggle = (value: string) => {
     onChange(selected.has(value) ? values.filter((item) => item !== value) : [...values, value])
+  }
+
+  const create = async () => {
+    if (!createName || !onCreate || creating) {
+      return
+    }
+
+    const added = await onCreate(createName)
+    if (added) {
+      setDraft('')
+    }
   }
 
   const trigger = (
@@ -80,7 +109,10 @@ export function MultiCheckSelect({
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        if (!next) setQuery('')
+        if (!next) {
+          setQuery('')
+          setDraft('')
+        }
       }}
     >
       {label && id ? (
@@ -102,7 +134,7 @@ export function MultiCheckSelect({
           align="start"
           sideOffset={5}
           collisionPadding={10}
-          className="z-[80] flex max-h-80 w-[var(--radix-popover-trigger-width)] min-w-56 flex-col overflow-hidden rounded-lg border bg-white text-sm shadow-[0_4px_16px_#00000012]"
+          className="z-[80] flex max-h-96 w-[var(--radix-popover-trigger-width)] min-w-56 flex-col overflow-hidden rounded-lg border bg-white text-sm shadow-[0_4px_16px_#00000012]"
         >
           <div className="shrink-0 border-b bg-neutral-50/80 p-2">
             <label className="relative block">
@@ -117,6 +149,7 @@ export function MultiCheckSelect({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search"
                 aria-label={label ? `Search ${label}` : placeholder}
+                maxLength={80}
                 className="h-10 w-full rounded-md border border-neutral-200 bg-white pr-3 pl-8 text-sm text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-900"
               />
             </label>
@@ -141,8 +174,43 @@ export function MultiCheckSelect({
                 </label>
               )
             })}
-            {filtered.length === 0 ? <p className="px-2 py-3 text-neutral-500">No matches</p> : null}
+            {filtered.length === 0 ? (
+              <p className="px-2 py-3 text-neutral-500">{emptyLabel}</p>
+            ) : null}
           </div>
+          {onCreate ? (
+            <div className="shrink-0 border-t bg-neutral-50/80 p-2">
+              <p className="mb-1.5 px-0.5 text-xs font-medium text-neutral-600">Type a category</p>
+              <div className="flex gap-2">
+                <input
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      void create()
+                    }
+                  }}
+                  placeholder="Category name"
+                  aria-label="Type a category"
+                  maxLength={80}
+                  className="h-10 min-w-0 flex-1 rounded-md border border-neutral-200 bg-white px-3 text-sm text-neutral-900 outline-none placeholder:text-neutral-400 focus:border-neutral-900"
+                />
+                <button
+                  type="button"
+                  className="inline-flex h-10 shrink-0 items-center gap-1 rounded-md bg-neutral-900 px-3 text-sm font-medium text-white disabled:opacity-50"
+                  disabled={!createName || creating}
+                  onClick={() => void create()}
+                >
+                  <Plus size={15} />
+                  {creating ? 'Adding' : 'Add'}
+                </button>
+              </div>
+              {duplicateDraft ? (
+                <p className="mt-1.5 px-0.5 text-xs text-neutral-500">This category already exists. Select it from the list.</p>
+              ) : null}
+            </div>
+          ) : null}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
