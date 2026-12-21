@@ -41,6 +41,7 @@ type PopulatedVendor = {
   country?: string
   state?: string
   city?: string
+  pinCode?: string
   address?: string
   categoryIds: PopulatedRef[]
   productsOffered?: string
@@ -127,6 +128,7 @@ const toVendorRecord = (vendor: PopulatedVendor, bankView: BankView = 'omit'): V
     email: vendor.email ?? null,
     country: vendor.country ?? null,
     state: vendor.state ?? null,
+    pinCode: vendor.pinCode ?? null,
     city: vendor.city ?? null,
     address: vendor.address ?? null,
     categories: vendor.categoryIds.map((category) => ({
@@ -429,6 +431,7 @@ export const createVendor = async (
     email: textOrNull(input.email)?.toLowerCase(),
     country: textOrNull(input.country),
     state: textOrNull(input.state),
+    pinCode: textOrNull(input.pinCode),
     city: textOrNull(input.city),
     address: textOrNull(input.address),
     productsOffered: textOrNull(input.productsOffered),
@@ -565,6 +568,7 @@ const applyUpdate = (input: UpdateVendorInput, actor: Actor) => {
   )
   assignClearable(set, unset, 'country', input.country)
   assignClearable(set, unset, 'state', input.state)
+  assignClearable(set, unset, 'pinCode', input.pinCode)
   assignClearable(set, unset, 'city', input.city)
   assignClearable(set, unset, 'address', input.address)
   assignClearable(set, unset, 'productsOffered', input.productsOffered)

@@ -15,6 +15,7 @@ import {
   emptyVendorForm,
   parseBankDetails,
   updateVendorPayload,
+  validPinCode,
   validateVendorForm,
   valuesFromVendor,
   type VendorFormValues,
@@ -22,7 +23,7 @@ import {
 import { sameCategoryName } from '@/lib/category-create'
 import { ApiError } from '@/services/api'
 import { createCategory } from '@/services/categories'
-import { createVendor, listCategories, revealBankDetails, updateVendor } from '@/services/vendors'
+import { createVendor, listCategories, lookupPinCode, revealBankDetails, updateVendor } from '@/services/vendors'
 import type { DuplicateWarning, Vendor, VendorCategory } from '@/types/vendor'
 import {
   Building2,
@@ -171,6 +172,53 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
     })
   }
 
+  const lookup = useRef<AbortController | null>(null)
+  const filled = useRef<{ city: string; state: string } | null>(null)
+  const [lookingUp, setLookingUp] = useState(false)
+  const [pinHint, setPinHint] = useState('')
+  const indianAddress = !values.country || values.country === 'India'
+
+  useEffect(() => () => lookup.current?.abort(), [])
+
+  const changePin = async (pin: string) => {
+    lookup.current?.abort()
+    setLookingUp(false)
+    setPinHint('')
+    setField('pinCode', pin)
+    const city = filled.current?.city === values.city ? '' : values.city
+    const state = filled.current?.state === values.state ? '' : values.state
+    filled.current = null
+    setField('city', city)
+    setField('state', state)
+    if (!validPinCode.test(pin)) return
+
+    const controller = new AbortController()
+    lookup.current = controller
+    setLookingUp(true)
+    try {
+      const { data } = await lookupPinCode(pin, controller.signal)
+      if (controller.signal.aborted) return
+      if (!data) {
+        setPinHint('PIN not found. Check it or enter city and state manually.')
+        return
+      }
+      filled.current = { city: data.district, state: data.state }
+      setValues((current) => ({
+        ...current,
+        country: 'India',
+        city: current.city === city ? data.district : current.city,
+        state: current.state === state ? data.state : current.state,
+      }))
+      setPinHint('City suggestion uses the postal district. Edit if needed.')
+    } catch {
+      if (!controller.signal.aborted) {
+        setPinHint('Lookup unavailable. Enter city and state manually.')
+      }
+    } finally {
+      if (!controller.signal.aborted) setLookingUp(false)
+    }
+  }
+
   const selectCategory = (category: VendorCategory) => {
     setAddedCategories((current) =>
       current.some((item) => item.id === category.id) ? current : [...current, category],
@@ -236,7 +284,7 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
   const submit = async (event: FormEvent) => {
     event.preventDefault()
 
-    if (saving.current) {
+    if (saving.current || lookingUp) {
       return
     }
 
@@ -410,8 +458,28 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
             emptyLabel="No country"
             invalid={Boolean(errors.country)}
             error={errors.country}
-            onChange={(country) => setField('country', country)}
+            onChange={(country) => {
+              if (country && country !== 'India') void changePin('')
+              setField('country', country)
+            }}
           />
+          {indianAddress && (
+            <div>
+              <FloatingInput
+                id="vendor-pin"
+                label="PIN Code (India)"
+                value={values.pinCode}
+                onChange={(event) => void changePin(event.target.value.trim())}
+                error={errors.pinCode}
+                autoComplete="postal-code"
+                inputMode="numeric"
+                aria-describedby="vendor-pin-status"
+              />
+              <p id="vendor-pin-status" role="status" className="mt-1 text-xs text-muted-foreground">
+                {lookingUp ? 'Looking up city and state...' : pinHint}
+              </p>
+            </div>
+          )}
           <FloatingInput
             id="vendor-state"
             label="State / Province"
@@ -613,7 +681,7 @@ export function VendorForm({ mode, vendor, categories, categoryError, onDirtyCha
             Cancel
           </Link>
         </Button>
-        <Button type="submit" className="h-9 rounded-md px-3" busy={pending}>
+        <Button type="submit" className="h-9 rounded-md px-3" disabled={lookingUp} busy={pending}>
           {pending ? (
             'Saving'
           ) : mode === 'create' ? (

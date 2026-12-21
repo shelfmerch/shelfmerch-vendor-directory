@@ -17,6 +17,13 @@ const setText = (params: URLSearchParams, key: string, value: string | undefined
   }
 }
 
+export function lookupPinCode(pinCode: string, signal: AbortSignal) {
+  return apiRequest<{ success: true; data: { district: string; state: string } | null }>(
+    `/vendors/pincode/${pinCode}`,
+    { signal },
+  )
+}
+
 export function vendorQueryString(query: VendorListQuery): string {
   const params = new URLSearchParams()
   params.set('page', String(query.page && query.page > 0 ? query.page : 1))

@@ -308,10 +308,11 @@ export function VendorDetailsPanel({ vendor, loading, error, isAdmin, onClose, o
                     />
                   </InfoSection>
                 ) : null}
-                {present(vendor.country) || present(vendor.state) || present(vendor.city) || present(vendor.address) ? (
+                {present(vendor.country) || present(vendor.state) || present(vendor.city) || present(vendor.pinCode) || present(vendor.address) ? (
                   <InfoSection title="Location" icon={MapPin}>
                     {present(vendor.country) ? <FieldValue label="Country" value={vendor.country} /> : null}
                     {present(vendor.state) ? <FieldValue label="State" value={vendor.state} /> : null}
+                    {present(vendor.pinCode) ? <FieldValue label="PIN Code" value={vendor.pinCode} /> : null}
                     {present(vendor.city) ? <FieldValue label="City" value={vendor.city} /> : null}
                     {present(vendor.address) ? <FieldValue label="Address" value={vendor.address} /> : null}
                   </InfoSection>

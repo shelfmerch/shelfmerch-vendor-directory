@@ -67,6 +67,7 @@ const vendorSchema = new Schema(
     },
     country: optionalText,
     state: optionalText,
+    pinCode: optionalText,
     city: optionalText,
     address: optionalText,
     productsOffered: {

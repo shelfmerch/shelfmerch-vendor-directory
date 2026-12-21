@@ -23,6 +23,7 @@ export type VendorRecord = {
   email: string | null
   country: string | null
   state: string | null
+  pinCode: string | null
   city: string | null
   address: string | null
   categories: VendorCategory[]

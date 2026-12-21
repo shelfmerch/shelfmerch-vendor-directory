@@ -1,3 +1,4 @@
+import { lookupPinCode } from './pincode.js'
 import { Router } from 'express'
 import { authenticate } from '../../middleware/authenticate.js'
 import { requirePermission } from '../../middleware/authorize.js'
@@ -44,6 +45,11 @@ vendorsRouter.get('/', requirePermission('vendors.read'), async (req, res) => {
 vendorsRouter.get('/filter-options', requirePermission('vendors.read'), async (req, res) => {
   const { status, categoryId, country, state } = req.query
   const data = await getVendorFilterOptions({ status, categoryId, country, state })
+  res.json({ success: true, data })
+})
+
+vendorsRouter.get('/pincode/:pin', requirePermission('vendors.write'), async (req, res) => {
+  const data = await lookupPinCode(String(req.params.pin))
   res.json({ success: true, data })
 })
 

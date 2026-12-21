@@ -151,13 +151,14 @@ describe('vendor business profile', { concurrency: false }, () => {
     const admin = await login(baseUrl, 'profile-admin@example.com', adminPassword)
     const created = await send(baseUrl, admin, '/api/v1/vendors', {
       method: 'POST',
-      body: { companyName: 'Sheet Vendor', categoryIds: [apparelId] },
+      body: { companyName: 'Sheet Vendor', pinCode: '500081', categoryIds: [apparelId] },
     })
     const id = String(record(created.body).id)
     const filled = await send(baseUrl, admin, `/api/v1/vendors/${id}`, {
       method: 'PATCH',
       body: {
         mobileNumber: '0091-9876543210 / +44 20 7946 0958',
+        pinCode: '400001',
         taxRegistrationNumber: 'GB 123 4567 89',
         productsOffered: 'T-shirts, Polo shirts, Hoodies and Jackets',
         productLink: 'https://example.com/catalog',
@@ -165,7 +166,7 @@ describe('vendor business profile', { concurrency: false }, () => {
     })
     const cleared = await send(baseUrl, admin, `/api/v1/vendors/${id}`, {
       method: 'PATCH',
-      body: { mobileNumber: null, country: '', productsOffered: null, productLink: '' },
+      body: { mobileNumber: null, pinCode: null, country: '', productsOffered: null, productLink: '' },
     })
     const saved = record(filled.body)
     const empty = record(cleared.body)
@@ -178,6 +179,9 @@ describe('vendor business profile', { concurrency: false }, () => {
     assert.equal(saved.taxRegistrationNumber, 'GB 123 4567 89')
     assert.equal(cleared.status, 200)
     assert.equal(empty.mobileNumber, null)
+    assert.equal(record(created.body).pinCode, '500081')
+    assert.equal(saved.pinCode, '400001')
+    assert.equal(empty.pinCode, null)
     assert.equal(empty.country, null)
     assert.equal(empty.productsOffered, null)
     assert.equal(empty.productLink, null)

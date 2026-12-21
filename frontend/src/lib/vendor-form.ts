@@ -1,6 +1,8 @@
 import type { ApiError } from '@/services/api'
 import type { Vendor, VendorWrite } from '@/types/vendor'
 
+export const validPinCode = /^[1-9]\d{5}$/
+
 export type BankDetailFields = {
   accountHolderName: string
   bankName: string
@@ -24,6 +26,7 @@ export type VendorFormValues = {
   email: string
   country: string
   state: string
+  pinCode: string
   city: string
   address: string
   accountHolderName: string
@@ -56,6 +59,7 @@ export const emptyVendorForm = (): VendorFormValues => ({
   email: '',
   country: '',
   state: '',
+  pinCode: '',
   city: '',
   address: '',
   ...emptyBankDetails(),
@@ -178,6 +182,7 @@ export function valuesFromVendor(vendor: Vendor): VendorFormValues {
     email: vendor.email ?? '',
     country: vendor.country ?? '',
     state: vendor.state ?? '',
+    pinCode: vendor.pinCode ?? '',
     city: vendor.city ?? '',
     address: vendor.address ?? '',
     accountHolderName: bank.accountHolderName,
@@ -285,6 +290,10 @@ export function validateVendorForm(values: VendorFormValues): Record<string, str
     errors.state = 'Use 100 characters or fewer.'
   }
 
+  if (values.pinCode && !validPinCode.test(values.pinCode)) {
+    errors.pinCode = 'Enter a valid 6-digit Indian PIN code.'
+  }
+
   if (values.city.trim().length > 100) {
     errors.city = 'Use 100 characters or fewer.'
   }
@@ -313,6 +322,7 @@ export function createVendorPayload(values: VendorFormValues, includeBankDetails
     email: textOrUndefined(values.email),
     country: textOrUndefined(values.country),
     state: textOrUndefined(values.state),
+    pinCode: textOrUndefined(values.pinCode),
     city: textOrUndefined(values.city),
     address: textOrUndefined(values.address),
     productsOffered: textOrUndefined(values.productsOffered),
@@ -371,6 +381,7 @@ export function updateVendorPayload(
   assignOptional(body, 'email', vendor.email, values.email)
   assignOptional(body, 'country', vendor.country, values.country)
   assignOptional(body, 'state', vendor.state, values.state)
+  assignOptional(body, 'pinCode', vendor.pinCode, values.pinCode)
   assignOptional(body, 'city', vendor.city, values.city)
   assignOptional(body, 'address', vendor.address, values.address)
   assignOptional(body, 'productsOffered', vendor.productsOffered, values.productsOffered)

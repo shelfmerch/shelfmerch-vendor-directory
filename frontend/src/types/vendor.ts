@@ -24,6 +24,7 @@ export type Vendor = {
   email: string | null
   country: string | null
   state: string | null
+  pinCode: string | null
   city: string | null
   address: string | null
   categories: VendorCategory[]
@@ -105,6 +106,7 @@ export type VendorWrite = {
   email?: string | null
   country?: string | null
   state?: string | null
+  pinCode?: string | null
   city?: string | null
   address?: string | null
   productsOffered?: string | null

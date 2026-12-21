@@ -103,6 +103,7 @@ const vendorFields = {
   email: clearableEmail.optional(),
   country: clearableText(100).optional(),
   state: clearableText(100).optional(),
+  pinCode: z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a valid 6-digit PIN code.').nullish(),
   city: clearableText(100).optional(),
   address: clearableText(500).optional(),
   productsOffered: clearableText(2000).optional(),
